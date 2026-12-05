@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#010203" />
+    <title>Particle Hologram · 手势粒子艺术</title>
+    <meta name="description" content="用手势指挥五万颗光粒子：张开手掌引爆星尘，握拳聚成圣诞树，比心化作爱心。摄像头画面只在本地处理，不上传、无需登录。Conduct 50,000 particles of light with your hands — runs entirely in your browser." />
+    <link rel="canonical" href="%SITE_URL%/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Particle Hologram" />
+    <meta property="og:title" content="Particle Hologram · 手势粒子艺术" />
+    <meta property="og:description" content="举起手，指挥五万颗光粒子 —— 张开手掌引爆星尘，握拳聚成圣诞树。本地运行，不上传任何画面。" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A glowing Christmas tree made of golden and emerald particles" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Particle Hologram · Gesture Particle Art" />
+    <meta name="twitter:description" content="Conduct 50,000 particles of light with your hands. Runs entirely in your browser." />
+    <meta name="twitter:image" content="%SITE_URL%/og-cover.jpg" />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Particles" />
+    <style>
+      /* boot splash: visible before the JS bundle has loaded */
+      html, body { margin: 0; height: 100%; background: #010203; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #010203; transition: opacity 0.9s ease; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot i { width: 6px; height: 6px; border-radius: 50%; background: #f3c77a; box-shadow: 0 0 18px 4px rgba(243, 199, 122, 0.55); animation: boot 1.4s ease-in-out infinite; }
+      @keyframes boot { 50% { transform: scale(1.8); opacity: 0.5; } }
+      .noscript { position: fixed; inset: 0; display: grid; place-items: center; color: #f6ead8; font: 15px/1.6 system-ui, sans-serif; text-align: center; padding: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="boot" aria-hidden="true"><i></i></div>
+    <noscript><div class="noscript">需要启用 JavaScript 才能体验粒子艺术。<br />Please enable JavaScript to view this experience.</div></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

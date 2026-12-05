@@ -1,0 +1,21 @@
+# dependencies & build output
+node_modules
+dist
+
+# generated at build time from node_modules (scripts/setup-assets.mjs)
+public/mediapipe
+
+# test output (screenshots, fake-camera clips, results.json)
+test-results
+
+# local tooling / OS
+.vercel
+.DS_Store
+*.log
+.env
+.env.*
+
+# personal webcam landmark recordings (local regression data, not published)
+tests/fixtures/user-*.json
+gesture-recording-*.json
+.env*
