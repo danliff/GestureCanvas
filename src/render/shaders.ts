@@ -1,7 +1,15 @@
 export const particleVertex = /* glsl */ `
+#ifdef GPU_SIM
+// simulation state lives in float textures: one texel per particle
+uniform sampler2D tPos;
+uniform sampler2D tCol;
+uniform sampler2D tAux;
+uniform int uTexWidth;
+#else
 attribute vec3 color;
 attribute float size;
 attribute float seed;
+#endif
 uniform float uTime;
 uniform float uPixelRatio;
 uniform float uSize;
@@ -11,7 +19,16 @@ varying float vAlpha;
 varying float vSpark;
 
 void main() {
+#ifdef GPU_SIM
+  ivec2 tc = ivec2(gl_VertexID % uTexWidth, gl_VertexID / uTexWidth);
+  vec3 p = texelFetch(tPos, tc, 0).xyz;
+  vec4 cs = texelFetch(tCol, tc, 0);
+  vec3 color = cs.rgb;
+  float size = cs.a;
+  float seed = texelFetch(tAux, tc, 0).w;
+#else
   vec3 p = position;
+#endif
   float ph = seed * 6.2831853;
   // micro flow: every particle drifts on its own small orbit
   p += vec3(

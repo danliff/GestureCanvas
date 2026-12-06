@@ -37,6 +37,22 @@ export const DEFAULT_PHYSICS: PhysicsParams = {
   maxSpeed: 24,
 };
 
+/** What the controller, renderer and app need from a particle simulation (CPU or GPU). */
+export interface ParticleSim {
+  readonly capacity: number;
+  activeCount: number;
+  params: PhysicsParams;
+  shapeId: string;
+  exploded: boolean;
+  spread: number;
+  fields: ForceField[];
+  readonly morphProgress: number;
+  setShape(shape: ShapeData, opts?: { staggerFrom?: 'random' | 'height' }): void;
+  explode(origin?: { x: number; y: number; z: number }, power?: number): void;
+  update(dt: number): void;
+  setActiveCount(n: number): void;
+}
+
 /**
  * CPU particle simulation on flat typed arrays (no per-particle objects):
  *   a = k(t)·(target − p) − c(k)·v + noise(p,t) + Σ fields
@@ -44,7 +60,7 @@ export const DEFAULT_PHYSICS: PhysicsParams = {
  * through the cloud instead of snapping. Positions are always integrated,
  * never assigned, so there can be no teleporting particles.
  */
-export class ParticleEngine {
+export class ParticleEngine implements ParticleSim {
   readonly capacity: number;
   activeCount: number;
   readonly positions: Float32Array;

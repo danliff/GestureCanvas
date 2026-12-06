@@ -4,7 +4,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import type { ParticleEngine } from '../particles/ParticleEngine';
+import { ParticleEngine, type ParticleSim } from '../particles/ParticleEngine';
+import { GpuParticleEngine } from '../particles/GpuParticleEngine';
 import { BackgroundManager } from './BackgroundScene';
 import {
   asciiFragment,
@@ -43,9 +44,12 @@ export class ShaderRenderer {
   private bloom: UnrealBloomPass;
   private ascii: ShaderPass;
   private glyphTexture: THREE.CanvasTexture;
-  private posAttr: THREE.BufferAttribute;
-  private colorAttr: THREE.BufferAttribute;
-  private sizeAttr: THREE.BufferAttribute;
+  /** CPU simulation only: the engine's typed arrays, re-uploaded every frame */
+  private posAttr: THREE.BufferAttribute | null = null;
+  private colorAttr: THREE.BufferAttribute | null = null;
+  private sizeAttr: THREE.BufferAttribute | null = null;
+  /** GPU simulation only: state stays in textures, nothing is uploaded */
+  private gpu: GpuParticleEngine | null = null;
   readonly backgrounds: BackgroundManager;
   private asciiMix = 0;
   private resizeObserver: ResizeObserver;
@@ -59,7 +63,10 @@ export class ShaderRenderer {
   };
   private onContextRestored = () => {
     this.contextLost = false;
-    this.posAttr.needsUpdate = this.colorAttr.needsUpdate = this.sizeAttr.needsUpdate = true;
+    if (this.posAttr && this.colorAttr && this.sizeAttr) {
+      this.posAttr.needsUpdate = this.colorAttr.needsUpdate = this.sizeAttr.needsUpdate = true;
+    }
+    this.gpu?.reset();
   };
   contextLost = false;
   /** on-screen size of the subject relative to the 900 px / 45° reference:
@@ -67,7 +74,7 @@ export class ShaderRenderer {
    *  so point size and intensity are scaled to keep brightness per area equal */
   private viewScale = 1;
 
-  constructor(private container: HTMLElement, private engine: ParticleEngine, pixelRatio = Math.min(devicePixelRatio, 2)) {
+  constructor(private container: HTMLElement, private engine: ParticleSim, pixelRatio = Math.min(devicePixelRatio, 2)) {
     this.pixelRatio = pixelRatio;
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
     this.renderer.setPixelRatio(pixelRatio);
@@ -82,20 +89,34 @@ export class ShaderRenderer {
     this.scene.add(this.model);
     this.backgrounds = new BackgroundManager(this.scene);
 
-    // ── particle cloud: shares the engine's typed arrays directly ─────────
     this.geometry = new THREE.BufferGeometry();
-    this.posAttr = new THREE.BufferAttribute(engine.positions, 3).setUsage(THREE.DynamicDrawUsage);
-    this.colorAttr = new THREE.BufferAttribute(engine.colors, 3).setUsage(THREE.DynamicDrawUsage);
-    this.sizeAttr = new THREE.BufferAttribute(engine.sizes, 1).setUsage(THREE.DynamicDrawUsage);
-    this.geometry.setAttribute('position', this.posAttr);
-    this.geometry.setAttribute('color', this.colorAttr);
-    this.geometry.setAttribute('size', this.sizeAttr);
-    this.geometry.setAttribute('seed', new THREE.BufferAttribute(engine.seeds, 1));
+    const simUniforms: Record<string, THREE.IUniform> = {};
+    if (engine instanceof GpuParticleEngine) {
+      // ── particle cloud: positions / colours are sampled from the sim textures ──
+      this.gpu = engine;
+      // placeholder attribute: it only tells three.js how many points to draw
+      this.geometry.setAttribute('position', new THREE.BufferAttribute(new Int8Array(engine.capacity * 3), 3));
+      simUniforms.tPos = { value: null };
+      simUniforms.tCol = { value: null };
+      simUniforms.tAux = { value: engine.auxTexture };
+      simUniforms.uTexWidth = { value: engine.texWidth };
+    } else if (engine instanceof ParticleEngine) {
+      // ── particle cloud: shares the engine's typed arrays directly ─────────
+      this.posAttr = new THREE.BufferAttribute(engine.positions, 3).setUsage(THREE.DynamicDrawUsage);
+      this.colorAttr = new THREE.BufferAttribute(engine.colors, 3).setUsage(THREE.DynamicDrawUsage);
+      this.sizeAttr = new THREE.BufferAttribute(engine.sizes, 1).setUsage(THREE.DynamicDrawUsage);
+      this.geometry.setAttribute('position', this.posAttr);
+      this.geometry.setAttribute('color', this.colorAttr);
+      this.geometry.setAttribute('size', this.sizeAttr);
+      this.geometry.setAttribute('seed', new THREE.BufferAttribute(engine.seeds, 1));
+    }
     this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 40);
     this.material = new THREE.ShaderMaterial({
       vertexShader: particleVertex,
       fragmentShader: particleFragment,
+      defines: this.gpu ? { GPU_SIM: '' } : {},
       uniforms: {
+        ...simUniforms,
         uTime: { value: 0 },
         uPixelRatio: { value: pixelRatio },
         uSize: { value: 2.2 },
@@ -241,22 +262,31 @@ export class ShaderRenderer {
     }
     const n = this.engine.activeCount;
     this.geometry.setDrawRange(0, n);
-    this.posAttr.clearUpdateRanges();
-    this.posAttr.addUpdateRange(0, n * 3);
-    this.posAttr.needsUpdate = true;
-    if (this.engine.colorsDirty) {
-      this.colorAttr.clearUpdateRanges();
-      this.colorAttr.addUpdateRange(0, n * 3);
-      this.colorAttr.needsUpdate = true;
-      this.sizeAttr.clearUpdateRanges();
-      this.sizeAttr.addUpdateRange(0, n);
-      this.sizeAttr.needsUpdate = true;
-    }
     const u = this.material.uniforms;
+    if (this.gpu) {
+      this.gpu.step(this.renderer);
+      u.tPos.value = this.gpu.positionTexture;
+      u.tCol.value = this.gpu.colorTexture;
+    } else if (this.posAttr && this.colorAttr && this.sizeAttr) {
+      this.posAttr.clearUpdateRanges();
+      this.posAttr.addUpdateRange(0, n * 3);
+      this.posAttr.needsUpdate = true;
+      if ((this.engine as ParticleEngine).colorsDirty) {
+        this.colorAttr.clearUpdateRanges();
+        this.colorAttr.addUpdateRange(0, n * 3);
+        this.colorAttr.needsUpdate = true;
+        this.sizeAttr.clearUpdateRanges();
+        this.sizeAttr.addUpdateRange(0, n);
+        this.sizeAttr.needsUpdate = true;
+      }
+    }
     u.uTime.value = time;
     // keep overall brightness stable across particle-count tiers
-    u.uIntensity.value = Math.min(1.6, Math.pow(30000 / n, 0.6)) * 0.5 * Math.pow(this.viewScale, 0.8);
-    u.uSize.value = 2.0 * Math.min(1.5, Math.pow(30000 / n, 0.35)) * Math.pow(this.viewScale, 0.6);
+    // (past ~60k the points are already near one pixel, so they dim and shrink more slowly)
+    const dense = Math.max(1, n / 60000);
+    const k = Math.min(n, 60000);
+    u.uIntensity.value = Math.min(1.6, Math.pow(30000 / k, 0.6)) * Math.pow(dense, -0.32) * 0.5 * Math.pow(this.viewScale, 0.8);
+    u.uSize.value = 2.0 * Math.min(1.5, Math.pow(30000 / k, 0.35)) * Math.pow(dense, -0.21) * Math.pow(this.viewScale, 0.6);
     this.snowMaterial.uniforms.uTime.value = time;
     this.backgrounds.update(time, dt);
 
@@ -289,6 +319,7 @@ export class ShaderRenderer {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.geometry.dispose();
     this.material.dispose();
+    this.gpu?.dispose();
     this.snow.geometry.dispose();
     this.snowMaterial.dispose();
     this.glyphTexture.dispose();

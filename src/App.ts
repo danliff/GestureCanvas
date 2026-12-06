@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AdaptiveQuality } from './core/AdaptiveQuality';
-import { ParticleEngine } from './particles/ParticleEngine';
+import { ParticleEngine, type ParticleSim } from './particles/ParticleEngine';
+import { GpuParticleEngine, gpuSimSupported } from './particles/GpuParticleEngine';
 import { ShapeGenerator } from './particles/ShapeGenerator';
 import { ShaderRenderer } from './render/ShaderRenderer';
 import { InteractionController } from './interaction/InteractionController';
@@ -33,7 +34,10 @@ export function detectDevice(): DeviceProfile {
 }
 
 export interface AppOptions {
-  maxParticles: number;
+  /** particle cap; undefined = pick one for the simulation backend and device */
+  maxParticles?: number;
+  /** 'gpu' | 'cpu' forces a simulation backend; undefined = GPU when supported */
+  sim?: 'gpu' | 'cpu';
   startTier?: number;
   /** false (?nocam) hides every camera feature (tests, kiosks) */
   camera: boolean;
@@ -51,7 +55,8 @@ export function optionsFromURL(): AppOptions {
   const num = (k: string) => (q.has(k) && q.get(k) !== '' ? Number(q.get(k)) : undefined);
   const device = detectDevice();
   return {
-    maxParticles: Math.min(60000, Math.max(5000, num('particles') ?? 50000)),
+    maxParticles: num('particles'),
+    sim: q.get('sim') === 'cpu' ? 'cpu' : q.get('sim') === 'gpu' ? 'gpu' : undefined,
     startTier: num('tier'),
     camera: !q.has('nocam'),
     debug: q.has('debug'),
@@ -64,6 +69,12 @@ export function optionsFromURL(): AppOptions {
   };
 }
 
+const GPU_PARTICLES = 500000;
+const GPU_PARTICLES_MOBILE = 150000;
+const GPU_PARTICLES_MAX = 1000000;
+const CPU_PARTICLES = 50000;
+const CPU_PARTICLES_MAX = 60000;
+
 const SIM_KEYS: Record<string, PoseName> = {
   '1': 'closed_fist', '2': 'thumb_up', '3': 'finger_heart', '4': 'victory', '5': 'open_palm', '6': 'pinch', '0': 'relaxed',
 };
@@ -73,7 +84,9 @@ const SIM_KEYS: Record<string, PoseName> = {
  * Product chrome (landing page, buttons, tutorial…) lives in product/Shell.
  */
 export class App {
-  readonly engine: ParticleEngine;
+  readonly engine: ParticleSim;
+  readonly simBackend: 'gpu' | 'cpu';
+  readonly maxParticles: number;
   readonly shapes: ShapeGenerator;
   readonly renderer: ShaderRenderer;
   readonly controller: InteractionController;
@@ -105,15 +118,26 @@ export class App {
   private disposed = false;
   private recording: { until: number; frames: unknown[] } | null = null;
   private countdown = 0;
+  private warmTimer = 0;
 
   constructor(private root: HTMLElement, readonly opts: AppOptions) {
     this.debugUnlocked = opts.debug;
     const startTier = opts.startTier ?? AdaptiveQuality.guessStartTier();
-    this.quality = new AdaptiveQuality(opts.maxParticles, devicePixelRatio || 1, startTier);
+    // the GPU simulation scales to hundreds of thousands of particles; the CPU
+    // one (fallback for browsers without float render targets) tops out near 60k
+    this.simBackend = opts.sim ?? (gpuSimSupported() ? 'gpu' : 'cpu');
+    const gpu = this.simBackend === 'gpu';
+    const fallback = gpu ? (opts.device.mobile ? GPU_PARTICLES_MOBILE : GPU_PARTICLES) : CPU_PARTICLES;
+    const cap = gpu ? GPU_PARTICLES_MAX : CPU_PARTICLES_MAX;
+    const requested = Number.isFinite(opts.maxParticles) ? (opts.maxParticles as number) : fallback;
+    this.maxParticles = Math.round(Math.min(cap, Math.max(5000, requested)));
+    this.quality = new AdaptiveQuality(this.maxParticles, devicePixelRatio || 1, startTier);
     this.quality.enabled = opts.adaptive;
     const tier = this.quality.current;
-    this.engine = new ParticleEngine(opts.maxParticles, tier.particles);
-    this.shapes = new ShapeGenerator(opts.maxParticles);
+    this.engine = gpu
+      ? new GpuParticleEngine(this.maxParticles, tier.particles)
+      : new ParticleEngine(this.maxParticles, tier.particles);
+    this.shapes = new ShapeGenerator(this.maxParticles);
     this.renderer = new ShaderRenderer(root, this.engine, tier.pixelRatio);
     this.controller = new InteractionController(this.engine, this.renderer, this.shapes);
     this.hud = new Hud(root);
@@ -211,6 +235,25 @@ export class App {
     if (reshape && !this.engine.exploded && this.engine.shapeId) {
       this.engine.setShape(this.shapes.get(this.engine.shapeId));
     }
+    this.warmShapes();
+  }
+
+  /**
+   * Building a shape for hundreds of thousands of particles takes 100 ms+.
+   * Build the ones not shown yet in the background, one at a time, so the
+   * first switch to each shape does not stall the frame it starts on.
+   */
+  private warmShapes() {
+    clearTimeout(this.warmTimer);
+    if (this.maxParticles <= CPU_PARTICLES_MAX) return;
+    const next = () => {
+      if (this.disposed) return;
+      const def = this.shapes.list().find((d) => !this.shapes.isCached(d.id));
+      if (!def) return;
+      this.shapes.get(def.id);
+      this.warmTimer = window.setTimeout(next, 500);
+    };
+    this.warmTimer = window.setTimeout(next, 1500);
   }
 
   private onUIEvent(e: import('./interaction/InteractionController').UIEvent) {
@@ -502,6 +545,7 @@ export class App {
   }
 
   dispose() {
+    clearTimeout(this.warmTimer);
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);

@@ -1,7 +1,7 @@
 {
   "name": "Particle Hologram · 手势粒子艺术",
   "short_name": "Particles",
-  "description": "Conduct 50,000 particles of light with your hands. Runs entirely in your browser.",
+  "description": "Conduct 500,000 particles of light with your hands. Runs entirely in your browser.",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "any",

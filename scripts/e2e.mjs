@@ -215,14 +215,21 @@ async function testLanding(browser) {
   await page.click('.landing [data-act="lang"]');
   await page.waitForTimeout(300);
   const en = await page.evaluate(() => ({ h1: document.querySelector('.landing h1').textContent, cta: document.querySelector('[data-start="camera"]').textContent.trim(), lang: document.documentElement.lang }));
+  // the toggle cycles zh → en → ko → zh: two more clicks return to Chinese
   await page.click('.landing [data-act="lang"]');
+  await page.waitForTimeout(150);
+  const ko = await page.evaluate(() => document.documentElement.lang);
+  await page.click('.landing [data-act="lang"]');
+  await page.waitForTimeout(150);
+  const back = await page.evaluate(() => document.documentElement.lang);
+  record(G, 'language toggle cycles en → ko → zh', ko === 'ko-KR' && back === 'zh-CN', { ko, back });
   record(G, 'language toggle zh ⇄ en', en.h1 === 'Merry Christmas' && /camera/i.test(en.cta) && en.lang === 'en', en);
 
   // theme
-  const c0 = await page.evaluate(() => Array.from(window.__app.engine.targetColors.slice(0, 30)));
+  const c0 = await page.evaluate(() => Array.from(window.__app.shapes.get(window.__app.engine.shapeId).colors.slice(0, 30)));
   await page.click('.landing .theme-dot[data-theme="ice"]');
   await page.waitForTimeout(300);
-  const th = await page.evaluate(() => ({ url: location.search, colors: Array.from(window.__app.engine.targetColors.slice(0, 30)), accent: getComputedStyle(document.getElementById('app')).getPropertyValue('--accent').trim() }));
+  const th = await page.evaluate(() => ({ url: location.search, colors: Array.from(window.__app.shapes.get(window.__app.engine.shapeId).colors.slice(0, 30)), accent: getComputedStyle(document.getElementById('app')).getPropertyValue('--accent').trim() }));
   const changed = th.colors.some((v, i) => Math.abs(v - c0[i]) > 0.05);
   record(G, 'theme picker recolours particles + updates URL', changed && th.url.includes('theme=ice'), { url: th.url, accent: th.accent });
 
@@ -363,7 +370,7 @@ async function noOverflow(page) {
     const bad = [];
     for (const el of document.querySelectorAll('.shell button, .shell h1, .shell .lede, .shell .privacy-note')) {
       if (!el.offsetParent || getComputedStyle(el).visibility === 'hidden') continue;
-      if (el.closest('.shapebar') || el.closest('.modal:not(.show)') || el.closest('.tutorial:not(.show)')) continue; // scrollable / hidden
+      if (el.closest('.shapebar') || el.closest('.scene-selector') || el.closest('.modal:not(.show)') || el.closest('.tutorial:not(.show)')) continue; // scrollable / hidden
       const r = el.getBoundingClientRect();
       if (r.width && (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1)) bad.push(`${el.className || el.tagName} ${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}`);
     }
@@ -627,7 +634,7 @@ async function testPerformance(browser) {
   const { page, errors, ctx } = await openPage(browser, '?nocam&adaptive=0&tier=0');
   await page.waitForTimeout(5000);
   const full = await snap(page);
-  record(G, '50k particles at top tier (this machine)', full.particles === 50000, { fps: +full.fps.toFixed(1), p75ms: +full.frameMs.toFixed(1), physicsMs: +full.physicsMs.toFixed(2) });
+  record(G, 'full particle count at top tier (this machine)', full.particles === full.capacity && full.capacity >= 50000, { fps: +full.fps.toFixed(1), p75ms: +full.frameMs.toFixed(1), physicsMs: +full.physicsMs.toFixed(2) });
   await ctx.close();
   const r2 = await openPage(browser, '?nocam&tier=5');
   await r2.page.waitForTimeout(14000);

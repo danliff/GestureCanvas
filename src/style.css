@@ -149,7 +149,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 .scene-label { font-size: 11px; color: var(--ink-dim); white-space: nowrap; letter-spacing: 0.06em; }
 .scene-name { display: none; }
-.scene-selector { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.scene-selector { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .scene-selector::-webkit-scrollbar { display: none; }
 .scene-chip {
   flex: none; border: 0; background: none; cursor: pointer; color: var(--ink-dim);

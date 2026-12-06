@@ -1,6 +1,6 @@
 # Particle Hologram · 手势控制的交互粒子艺术
 
-在摄像头前用手势控制 20,000–50,000 个粒子：圣诞树、星星、爱心、螺旋星系、环形行星，以及爆炸、缩放、旋转和空间扩张。所有计算都在浏览器本地完成：没有后端，摄像头画面不离开本机，也不调用付费 API。
+在摄像头前用手势控制 50 万个粒子：圣诞树、星星、爱心、螺旋星系、环形行星，以及爆炸、缩放、旋转和空间扩张。所有计算都在浏览器本地完成：没有后端，摄像头画面不离开本机，也不调用付费 API。
 
 **在线体验：** https://gesture-particle-art.vercel.app
 
@@ -34,7 +34,8 @@ npm run dev          # http://127.0.0.1:5173  （predev 会自动准备 WASM 与
 |---|---|
 | `?debug` | 启动时打开调试面板（也可以随时按 `D`） |
 | `?nocam` | 不请求摄像头，直接进入鼠标/按钮模式 |
-| `?particles=30000` | 粒子上限（5k–60k，默认 50k） |
+| `?particles=300000` | 粒子上限（GPU 模拟：5k–100 万，默认 50 万，手机 15 万；CPU 回退：5k–60k，默认 50k） |
+| `?sim=cpu` / `?sim=gpu` | 强制使用 CPU / GPU 粒子模拟（默认：支持浮点渲染目标时用 GPU） |
 | `?tier=0..5` / `?adaptive=0` | 固定画质档位 / 关闭自适应 |
 | `?worker=0` | 强制在主线程推理（用于对比测试） |
 | `?swapHands=1` | 左右手标签反转（个别摄像头驱动需要） |
@@ -99,7 +100,7 @@ Camera ──► HandTracker ──(ImageBitmap)──► detector.worker ──
 | GestureRecognizer | `src/gesture/GestureRecognizer.ts`, `HandFeatures.ts`, `GestureDefinitions.ts` | 特征、手势打分、挥手 |
 | GestureStateMachine | `src/gesture/GestureStateMachine.ts` | 置信度阈值、持续帧数、hysteresis、冲突仲裁 |
 | InteractionController | `src/interaction/InteractionController.ts` | 手势与粒子的连接、30Hz→60Hz 解耦 |
-| ParticleEngine | `src/particles/ParticleEngine.ts` | 粒子物理 |
+| ParticleEngine | `src/particles/GpuParticleEngine.ts`, `ParticleEngine.ts` | 粒子物理：默认 GPU（浮点纹理上的片元着色器积分），不支持时回退到 CPU（Float32Array） |
 | ShapeGenerator | `src/particles/ShapeGenerator.ts` | 形状注册表（树/星/心/星系/行星） |
 | ShaderRenderer | `src/render/ShaderRenderer.ts`, `shaders.ts` | GLSL、Bloom、ASCII、雪花、资源释放 |
 | DebugPanel | `src/ui/DebugPanel.ts` | FPS、物理耗时、检测频率/推理耗时、手势分数条、粒子数、画质档 |
@@ -191,6 +192,6 @@ Camera ──► HandTracker ──(ImageBitmap)──► detector.worker ──
 2. **Finger Heart 依赖被遮挡的关键点**（拇指压在食指上）。MediaPipe 对交叉手指的精度较低，离摄像头太远时可能识别不稳。
 3. **左右手标签**：代码遵循 MediaPipe 文档的说法（未镜像输入给出主体的真实左右手）。如果你的摄像头标签反了，用 `?swapHands=1`。所有手势本身都与左右手无关，标签只用于显示和身份匹配。
 4. Thumb Up 的"朝上"判断依赖画面方向，倒置的手不算。没有实现 Thumb Down。
-5. 粒子物理在 CPU 上运行（50k 约 3.6ms/帧）。如果要更多粒子，可以改成 GPGPU（ping-pong FBO）。
+5. 粒子物理默认在 GPU 上运行（ping-pong 浮点纹理，`src/particles/GpuParticleEngine.ts`），M1 Pro 上 50 万和 100 万粒子都是 60 FPS。浏览器不支持 WebGL2 浮点渲染目标时回退到 CPU 引擎（上限 60k，50k 约 3.6ms/帧）。GPU 路径只在 M1 Pro + Chrome 上实测过；单元测试覆盖的是 CPU 引擎，GPU 着色器实现的是同一套方程。
 6. **只在 macOS + Chrome（M1 Pro）上实测过。** 移动端、Safari 和 Firefox 未实测。Worker 内的 GPU 推理需要 OffscreenCanvas；不支持时会自动回退到主线程推理，此时帧率会下降，由自适应画质补偿。
 7. 捏合被定义为"卡尺"姿态（其余三指收起），不是 OK 手势。这是为了和 Open Palm 区分开，需要用户按这个姿势做。

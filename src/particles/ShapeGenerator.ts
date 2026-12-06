@@ -299,6 +299,11 @@ export class ShapeGenerator {
     return this.defs.has(id);
   }
 
+  /** true once get(id) has built (and cached) this shape */
+  isCached(id: string) {
+    return this.cache.has(id);
+  }
+
   get(id: string): ShapeData {
     const hit = this.cache.get(id);
     if (hit) return hit;

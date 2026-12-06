@@ -5,7 +5,7 @@ import { HandSmoother } from '../tracking/HandSmoother';
 import { GestureRecognizer } from '../gesture/GestureRecognizer';
 import { GestureStateMachine } from '../gesture/GestureStateMachine';
 import { CircleDetector, type CircleResult } from '../gesture/CircleDetector';
-import type { ForceField, ParticleEngine } from '../particles/ParticleEngine';
+import type { ForceField, ParticleSim } from '../particles/ParticleEngine';
 import type { ShapeGenerator } from '../particles/ShapeGenerator';
 import type { ShaderRenderer } from '../render/ShaderRenderer';
 
@@ -79,7 +79,7 @@ export class InteractionController {
   private tmp2 = new THREE.Vector3();
 
   constructor(
-    readonly engine: ParticleEngine,
+    readonly engine: ParticleSim,
     readonly renderer: ShaderRenderer,
     readonly shapes: ShapeGenerator,
   ) {

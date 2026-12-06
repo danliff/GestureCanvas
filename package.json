@@ -26,7 +26,7 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
-  "description": "Gesture-controlled particle art in the browser: 50k WebGL particles driven by on-device MediaPipe hand tracking.",
+  "description": "Gesture-controlled particle art in the browser: 500k GPU-simulated WebGL particles driven by on-device MediaPipe hand tracking.",
   "engines": {
     "node": ">=20.19"
   }
