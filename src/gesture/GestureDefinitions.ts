@@ -110,6 +110,29 @@ export const DEFAULT_GESTURES: GestureDefinition[] = [
     },
   },
   {
+    // Fingers Crossed (🤞): middle finger crosses over the index finger.
+    // Both index and middle are relatively extended, ring+pinky are curled.
+    // The key cue: middle fingertip is on the thumb-side of the index finger.
+    id: 'fingers_crossed',
+    label: 'Fingers Crossed',
+    icon: '🤞',
+    kind: 'discrete',
+    holdMs: 200,
+    evaluate: (f) => {
+      const [, i, m, r, p] = f.extension;
+      // Both index and middle should be somewhat extended
+      const extended = AND(smoothstep(0.3, 0.6, i), smoothstep(0.3, 0.6, m));
+      // Ring and pinky should be curled
+      const folded = AND(curled(r), curled(p));
+      // The middle-index crossing: middle tip is close to index and crosses over
+      // We detect this via the cues: vSpread should be very small (fingers touching/crossing)
+      const crossed = 1 - smoothstep(0.08, 0.25, f.cues.vSpread);
+      // The tips should be close together (index tip to middle tip)
+      const tipClose = smoothstep(0.02, 0.15, f.pinchDistance) * (1 - smoothstep(0.5, 0.8, f.pinchDistance));
+      return AND(extended, folded, Math.max(crossed, tipClose * 0.8));
+    },
+  },
+  {
     // Caliper pose: thumb + index active, other three fingers folded.
     // It must START with the fingers apart (a closed start is a finger heart);
     // once engaged it survives closing all the way, so it never turns into one.

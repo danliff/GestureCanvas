@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { ParticleEngine } from '../particles/ParticleEngine';
+import { BackgroundManager } from './BackgroundScene';
 import {
   asciiFragment,
   particleFragment,
@@ -45,6 +46,7 @@ export class ShaderRenderer {
   private posAttr: THREE.BufferAttribute;
   private colorAttr: THREE.BufferAttribute;
   private sizeAttr: THREE.BufferAttribute;
+  readonly backgrounds: BackgroundManager;
   private asciiMix = 0;
   private resizeObserver: ResizeObserver;
   /** horizontal framing: 0 = centred, >0 = subject pushed right (fraction of width) */
@@ -78,6 +80,7 @@ export class ShaderRenderer {
     this.camera.position.set(0, 0.4, 13.5);
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.model);
+    this.backgrounds = new BackgroundManager(this.scene);
 
     // ── particle cloud: shares the engine's typed arrays directly ─────────
     this.geometry = new THREE.BufferGeometry();
@@ -172,6 +175,10 @@ export class ShaderRenderer {
     (this.snowMaterial.uniforms.uSnowColor.value as THREE.Color).setRGB(rgb[0], rgb[1], rgb[2]);
   }
 
+  setBackgroundScene(id: string) {
+    this.backgrounds.setScene(id);
+  }
+
   /** Shift the subject on screen (fractions of the viewport; +x right, +y down),
    *  e.g. to make room for landing-page text. */
   setFocus(x: number, y = 0, immediate = false) {
@@ -251,6 +258,7 @@ export class ShaderRenderer {
     u.uIntensity.value = Math.min(1.6, Math.pow(30000 / n, 0.6)) * 0.5 * Math.pow(this.viewScale, 0.8);
     u.uSize.value = 2.0 * Math.min(1.5, Math.pow(30000 / n, 0.35)) * Math.pow(this.viewScale, 0.6);
     this.snowMaterial.uniforms.uTime.value = time;
+    this.backgrounds.update(time, dt);
 
     // cross-fade into / out of ASCII
     const target = this.mode === 'ascii' ? 1 : 0;
@@ -259,6 +267,10 @@ export class ShaderRenderer {
     this.ascii.enabled = this.asciiMix > 0;
     this.ascii.uniforms.uMix.value = this.asciiMix;
     this.bloom.enabled = this.bloomEnabled;
+    // reduce bloom when a photo background is active to avoid washing out the image
+    const hasPhoto = this.backgrounds.sceneId !== 'universe';
+    this.bloom.strength = hasPhoto ? 0.35 : 0.85;
+    this.bloom.radius = hasPhoto ? 0.3 : 0.42;
     this.composer.render(dt);
   }
 
@@ -272,6 +284,7 @@ export class ShaderRenderer {
 
   dispose() {
     this.resizeObserver.disconnect();
+    this.backgrounds.dispose();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.geometry.dispose();

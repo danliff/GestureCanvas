@@ -4,6 +4,7 @@ import { clamp, damp } from '../core/math';
 import { HandSmoother } from '../tracking/HandSmoother';
 import { GestureRecognizer } from '../gesture/GestureRecognizer';
 import { GestureStateMachine } from '../gesture/GestureStateMachine';
+import { CircleDetector, type CircleResult } from '../gesture/CircleDetector';
 import type { ForceField, ParticleEngine } from '../particles/ParticleEngine';
 import type { ShapeGenerator } from '../particles/ShapeGenerator';
 import type { ShaderRenderer } from '../render/ShaderRenderer';
@@ -15,11 +16,15 @@ export interface ActionContext {
 }
 
 export interface UIEvent {
-  kind: 'gesture' | 'shape' | 'mode' | 'info';
+  kind: 'gesture' | 'shape' | 'mode' | 'info' | 'circle' | 'wish' | 'wish_hover' | 'wish_tap';
   /** stable id for translation / tutorial matching (shape id, gesture id…) */
   id?: string;
   label: string;
   icon?: string;
+  /** for circle events: the circle detection result */
+  circle?: CircleResult;
+  /** normalised screen position for wish hover events */
+  position?: { x: number; y: number };
 }
 
 interface FieldState {
@@ -39,6 +44,7 @@ export class InteractionController {
   readonly smoother = new HandSmoother();
   readonly recognizer = new GestureRecognizer();
   readonly sm = new GestureStateMachine(this.recognizer);
+  readonly circleDetector = new CircleDetector();
 
   /** gesture id → action; extend or override freely */
   readonly bindings = new Map<string, Action>();
@@ -49,6 +55,10 @@ export class InteractionController {
   control: ControlState | null = null;
   lastFrame: TrackingFrame | null = null;
   trackingSource: 'camera' | 'simulated' | 'none' = 'none';
+  /** current circle detection result (for trail rendering) */
+  circleResult: CircleResult | null = null;
+  /** wish mode active flag */
+  wishModeActive = false;
 
   // continuous targets (set at tracking rate) and live values (render rate)
   scaleTarget = 1;
@@ -82,6 +92,9 @@ export class InteractionController {
     this.bindings.set('finger_heart', shape('heart'));
     this.bindings.set('victory', shape('galaxy'));
     this.bindings.set('open_palm', ({ hand }) => this.explode(hand));
+    this.bindings.set('fingers_crossed', () => {
+      this.emitUI({ kind: 'wish', id: 'wish', label: 'Wish Mode', icon: '🤞' });
+    });
   }
 
   onUIEvent(fn: (e: UIEvent) => void) {
@@ -150,6 +163,44 @@ export class InteractionController {
     this.control = this.sm.update(this.analyses, frame.timestamp, frame.aspect);
     for (const e of this.control.events) this.handleEvent(e);
     this.updateContinuous(frame);
+    this.updateCircleDetection(frame);
+  }
+
+  private updateCircleDetection(frame: TrackingFrame) {
+    // in wish mode: track index fingertip for gift hover instead of circle detection
+    if (this.wishModeActive) {
+      this.circleResult = null;
+      for (const a of this.analyses) {
+        if (a.status !== 'tracked') continue;
+        const hand = this.hands.find((h) => h.id === a.handId);
+        if (hand) {
+          const tip = hand.landmarks[8];
+          this.emitUI({ kind: 'wish_hover', label: '', position: { x: tip.x, y: tip.y } });
+          break;
+        }
+      }
+      return;
+    }
+    // find a hand with index extended and other fingers mostly curled (pointing gesture)
+    let tip: { x: number; y: number; z: number } | null = null;
+    for (const a of this.analyses) {
+      if (a.status !== 'tracked') continue;
+      const ext = a.features.extension;
+      // index extended, middle/ring/pinky mostly curled
+      if (ext[1] > 0.6 && ext[2] < 0.5 && ext[3] < 0.5 && ext[4] < 0.5) {
+        // use the raw index tip landmark (landmark 8)
+        const hand = this.hands.find((h) => h.id === a.handId);
+        if (hand) {
+          tip = hand.landmarks[8];
+          break;
+        }
+      }
+    }
+    const result = this.circleDetector.update(tip, frame.timestamp);
+    this.circleResult = result;
+    if (result && result.progress >= 1) {
+      this.emitUI({ kind: 'circle', id: 'circle_complete', label: 'Circle', icon: '⭕', circle: result });
+    }
   }
 
   private handleEvent(e: GestureEvent) {
@@ -163,8 +214,12 @@ export class InteractionController {
         this.cycleShape(e.direction === 'right' ? 1 : -1);
         break;
       case 'pinch-start':
-        this.pinchStartScale = this.scaleTarget;
-        this.emitUI({ kind: 'mode', id: 'pinch', label: 'Pinch · scale', icon: '🤏' });
+        if (this.wishModeActive) {
+          this.emitUI({ kind: 'wish_tap', label: 'Gift tap', icon: '🎁' });
+        } else {
+          this.pinchStartScale = this.scaleTarget;
+          this.emitUI({ kind: 'mode', id: 'pinch', label: 'Pinch · scale', icon: '🤏' });
+        }
         break;
       case 'twohand-start':
         this.twoHandStartSpread = this.spreadTarget;
@@ -279,8 +334,10 @@ export class InteractionController {
     this.smoother.reset();
     this.recognizer.reset();
     this.sm.reset();
+    this.circleDetector.reset();
     this.analyses = [];
     this.hands = [];
     this.fields.clear();
+    this.circleResult = null;
   }
 }

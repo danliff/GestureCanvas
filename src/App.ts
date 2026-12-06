@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { AdaptiveQuality } from './core/AdaptiveQuality';
 import { ParticleEngine } from './particles/ParticleEngine';
 import { ShapeGenerator } from './particles/ShapeGenerator';
@@ -11,6 +12,7 @@ import { DebugPanel, type DebugSnapshot } from './ui/DebugPanel';
 import { Hud } from './ui/Hud';
 import type { TrackingFrame } from './core/types';
 import { getTheme, type Theme } from './product/themes';
+import { OrnamentManager } from './product/Ornaments';
 
 export interface DeviceProfile {
   mobile: boolean;
@@ -81,6 +83,7 @@ export class App {
   readonly hud: Hud;
   readonly debug: DebugPanel;
   readonly preview: CameraPreview;
+  readonly ornaments: OrnamentManager;
   theme: Theme;
 
   errors: string[] = [];
@@ -126,8 +129,9 @@ export class App {
         })
       : null;
     this.preview = new CameraPreview(root, this.tracker?.video ?? null);
+    this.ornaments = new OrnamentManager(this.renderer.model);
 
-    this.unsubs.push(this.controller.onUIEvent((e) => this.hud.show(e)));
+    this.unsubs.push(this.controller.onUIEvent((e) => this.onUIEvent(e)));
     this.unsubs.push(this.sim.onFrame((f) => this.simEnabled && this.ingest(f)));
     if (this.tracker) this.unsubs.push(this.tracker.onFrame((f) => !this.simEnabled && this.interactive && this.ingest(f)));
 
@@ -193,12 +197,46 @@ export class App {
     this.applyTheme(theme, true);
   }
 
+  setBackgroundScene(id: string) {
+    this.renderer.setBackgroundScene(id);
+  }
+
+  get backgroundSceneId(): string {
+    return this.renderer.backgrounds.sceneId;
+  }
+
   private applyTheme(theme: Theme, reshape: boolean) {
     this.shapes.setColorMap(theme.map);
     this.renderer.setSnowColor(theme.snow);
     if (reshape && !this.engine.exploded && this.engine.shapeId) {
       this.engine.setShape(this.shapes.get(this.engine.shapeId));
     }
+  }
+
+  private onUIEvent(e: import('./interaction/InteractionController').UIEvent) {
+    this.hud.show(e);
+    if (e.kind === 'circle' && e.circle && e.circle.progress >= 1) {
+      this.createOrnamentAtScreen(e.circle.cx, e.circle.cy);
+    }
+  }
+
+  /** Create an ornament at a screen position (display-normalised 0..1). */
+  createOrnamentAtScreen(x: number, y: number) {
+    const tmp = new THREE.Vector3();
+    const origin = this.renderer.screenToWorld(x, y, tmp);
+    this.renderer.model.updateMatrixWorld();
+    const local = this.renderer.model.worldToLocal(origin.clone());
+    const type = this.ornaments.create(local, this.time);
+    if (type) {
+      this.hud.show({ kind: 'info', label: `✦ ${type}`, icon: '✦' });
+    }
+  }
+
+  /** Create an ornament at a random position near the tree (button/keyboard fallback). */
+  createOrnamentAtRandom() {
+    const x = 0.4 + Math.random() * 0.2;
+    const y = 0.3 + Math.random() * 0.3;
+    this.createOrnamentAtScreen(x, y);
   }
 
   private ingest(frame: TrackingFrame) {
@@ -383,6 +421,8 @@ export class App {
       else if (k === 'h') this.root.classList.toggle('clean');
       else if (k === 'arrowright') this.controller.cycleShape(1);
       else if (k === 'arrowleft') this.controller.cycleShape(-1);
+      else if (k === 'o') this.createOrnamentAtRandom();
+      else if (k === 'w') this.root.dispatchEvent(new CustomEvent('app:wish'));
       else if (this.debugUnlocked && k === 'r') this.startRecording();
       else if (this.debugUnlocked && k === 's') this.toggleSim();
       else if (this.debugUnlocked && k === 'b') this.renderer.bloomEnabled = !this.renderer.bloomEnabled;
@@ -405,6 +445,7 @@ export class App {
     this.controller.update(dt);
     this.physicsMs += (performance.now() - t0 - this.physicsMs) * 0.1;
 
+    this.ornaments.update(this.time, dt);
     this.renderer.render(this.time, dt);
 
     if (this.frameDirty) {
@@ -469,6 +510,7 @@ export class App {
     this.unsubs.forEach((u) => u());
     this.tracker?.dispose();
     this.sim.dispose();
+    this.ornaments.dispose();
     this.renderer.dispose();
     this.hud.dispose();
     this.debug.dispose();

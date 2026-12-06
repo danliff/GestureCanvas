@@ -57,19 +57,36 @@ function starPoint(rng: () => number, R: number, r: number, depth: number, surfa
   return [x, y, z];
 }
 
+/** Points of a filled eight-pointed star (octagram) in the XY plane.
+ *  Used as the refined Christmas tree topper. */
+function eightPointStar(rng: () => number, R: number, r: number, depth: number, surface: boolean): [number, number, number] {
+  const k = Math.floor(rng() * 16);
+  const ang = (i: number) => Math.PI / 2 + (i * Math.PI) / 8;
+  const rad = (i: number) => (i % 2 === 0 ? R : r);
+  const ax = Math.cos(ang(k)) * rad(k), ay = Math.sin(ang(k)) * rad(k);
+  const bx = Math.cos(ang(k + 1)) * rad(k + 1), by = Math.sin(ang(k + 1)) * rad(k + 1);
+  let u = rng(), v = rng();
+  if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  const x = ax * u + bx * v, y = ay * u + by * v;
+  const edge = u + v;
+  const h = depth * (1 - edge);
+  const z = surface ? (rng() < 0.5 ? -h : h) : (rng() * 2 - 1) * h;
+  return [x, y, z];
+}
+
 export const TREE: ShapeDefinition = {
   id: 'tree',
   label: 'Christmas Tree',
   build(emit, n, rng) {
-    const H = 6.4, base = -3.3, Rmax = 2.55, tiers = 6;
+    const H = 7.6, base = -3.9, Rmax = 3.1, tiers = 7;
     const radiusAt = (h: number) => {
       const local = (h * tiers) % 1;
-      return Rmax * Math.pow(1 - h, 1.05) * (0.58 + 0.42 * (1 - local)) + 0.05;
+      return Rmax * Math.pow(1 - h, 1.02) * (0.52 + 0.48 * (1 - local)) + 0.06;
     };
     const nStar = Math.floor(n * 0.035);
     const nTrunk = Math.floor(n * 0.015);
-    const nGarland = Math.floor(n * 0.05);
-    const nFloor = Math.floor(n * 0.04);
+    const nGarland = Math.floor(n * 0.06);
+    const nFloor = Math.floor(n * 0.035);
     const nBody = n - nStar - nTrunk - nGarland - nFloor;
 
     for (let i = 0; i < nBody; i++) {
@@ -77,23 +94,29 @@ export const TREE: ShapeDefinition = {
       const y = base + h * H;
       const R = radiusAt(h);
       let r: number, a: number;
-      if (rng() < 0.55) {
+      if (rng() < 0.50) {
         // needles along branches, drooping outward
-        const branches = 9 + Math.floor((1 - h) * 7);
-        a = (Math.floor(rng() * branches) / branches) * Math.PI * 2 + h * 9 + gaussian(rng) * 0.09;
+        const branches = 10 + Math.floor((1 - h) * 8);
+        a = (Math.floor(rng() * branches) / branches) * Math.PI * 2 + h * 9 + gaussian(rng) * 0.10;
         r = R * Math.sqrt(rng());
+      } else if (rng() < 0.65) {
+        // inner volume fill: reduce visible gaps
+        a = rng() * Math.PI * 2;
+        r = R * Math.sqrt(rng()) * 0.85;
       } else {
         a = rng() * Math.PI * 2;
-        r = R * (0.82 + rng() * 0.18); // outer shell
+        r = R * (0.80 + rng() * 0.20); // outer shell
       }
-      const droop = -0.22 * (r / Rmax) * (r / Rmax);
+      const droop = -0.24 * (r / Rmax) * (r / Rmax);
       const roll = rng();
       const color: RGB =
         roll < 0.045 ? pick(rng, C.gold, C.brightGold)
         : roll < 0.075 ? C.warmWhite
         : roll < 0.09 ? C.rose
         : mix(pick(rng, C.pine, C.green, C.emerald, C.green), C.emerald, rng() * 0.3 * (r / Math.max(R, 0.1)));
-      const size = roll < 0.09 ? 1.7 + rng() * 1.5 : 0.7 + rng() * 0.6;
+      // subtle size variation: random sparkle pops
+      const sparkle = rng() < 0.03 ? 1.4 + rng() * 0.8 : 0;
+      const size = roll < 0.09 ? 1.7 + rng() * 1.5 : 0.65 + rng() * 0.65 + sparkle;
       emit(Math.cos(a) * r, y + droop + gaussian(rng) * 0.03, Math.sin(a) * r, color, size);
     }
     // spiral garland of warm lights
@@ -105,19 +128,26 @@ export const TREE: ShapeDefinition = {
       emit(Math.cos(a) * r, base + h * H - 0.05 + gaussian(rng) * 0.03, Math.sin(a) * r,
         rng() < 0.5 ? C.warmWhite : C.gold, 1.0 + rng() * 0.8);
     }
-    // glowing star on top
+    // glowing eight-pointed star on top
     for (let i = 0; i < nStar; i++) {
-      const [x, y, z] = starPoint(rng, 0.62, 0.26, 0.16, rng() < 0.7);
-      emit(x, base + H + 0.38 + y, z, rng() < 0.4 ? C.warmWhite : C.brightGold, 1.6 + rng() * 1.2);
+      const [x, y, z] = eightPointStar(rng, 0.72, 0.26, 0.16, rng() < 0.7);
+      // luminous core particles near centre, golden rays at tips
+      const dist = Math.sqrt(x * x + y * y);
+      const isCore = dist < 0.18;
+      const color: RGB = isCore
+        ? mix(C.warmWhite, C.brightGold, rng() * 0.3)
+        : rng() < 0.35 ? C.warmWhite : C.brightGold;
+      const size = isCore ? 2.2 + rng() * 1.4 : 1.4 + rng() * 1.0;
+      emit(x, base + H + 0.42 + y, z, color, size);
     }
     for (let i = 0; i < nTrunk; i++) {
-      const a = rng() * Math.PI * 2, r = 0.28 * Math.sqrt(rng());
-      emit(Math.cos(a) * r, base - rng() * 0.45, Math.sin(a) * r, mix(C.amber, C.pine, 0.6), 0.8);
+      const a = rng() * Math.PI * 2, r = 0.30 * Math.sqrt(rng());
+      emit(Math.cos(a) * r, base - rng() * 0.50, Math.sin(a) * r, mix(C.amber, C.pine, 0.6), 0.8);
     }
-    // golden dust on the floor
+    // golden dust on the floor — leave space for gifts beneath
     for (let i = 0; i < nFloor; i++) {
-      const a = rng() * Math.PI * 2, r = 0.5 + Math.sqrt(rng()) * 3.3;
-      emit(Math.cos(a) * r, base - 0.5 + gaussian(rng) * 0.04, Math.sin(a) * r,
+      const a = rng() * Math.PI * 2, r = 0.5 + Math.sqrt(rng()) * 3.5;
+      emit(Math.cos(a) * r, base - 0.55 + gaussian(rng) * 0.04, Math.sin(a) * r,
         mix(C.gold, C.warmWhite, rng()).map((v) => v * 0.45) as RGB, 0.6 + rng() * 0.6);
     }
   },

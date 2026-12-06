@@ -1,0 +1,38 @@
+{
+  "seoul.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:Gwanghwamun_at_Night.jpg",
+    "author": "Smin630",
+    "license": "CC BY-SA 4.0",
+    "description": "Gwanghwamun Gate at night, Seoul, South Korea"
+  },
+  "newyork.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:2011_Rockefeller_Center_Christmas_tree_Manhattan_NYC.jpg",
+    "author": "Kai Pilger",
+    "license": "CC BY-SA 4.0",
+    "description": "Rockefeller Center Christmas Tree, Manhattan, New York"
+  },
+  "tokyo.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_at_night_2.JPG",
+    "author": "kakidai",
+    "license": "CC BY-SA 3.0",
+    "description": "Tokyo Tower at night, Roppongi Hills, Tokyo, Japan"
+  },
+  "paris.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower_by_night,_Paris,_FRANCE.jpg",
+    "author": "Unknown (Wikimedia Commons contributor)",
+    "license": "CC BY-SA 4.0",
+    "description": "Eiffel Tower at night from Champ de Mars, Paris, France"
+  },
+  "london.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:Big_Ben_and_Westminster_Bridge_at_night.jpg",
+    "author": "Raduranga",
+    "license": "CC BY-SA 4.0",
+    "description": "Big Ben and Westminster Bridge at night, London, UK"
+  },
+  "christmas.webp": {
+    "source": "https://commons.wikimedia.org/wiki/File:Strasbourg_Christmas_market_(51228458506).jpg",
+    "author": "Wikimedia Commons contributor",
+    "license": "CC BY 2.0",
+    "description": "Strasbourg Christmas Market, France"
+  }
+}

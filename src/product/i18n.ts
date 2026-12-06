@@ -1,4 +1,4 @@
-export type Lang = 'zh' | 'en';
+export type Lang = 'zh' | 'en' | 'ko';
 
 const zh = {
   'brand': '粒子全息 · 手势艺术',
@@ -117,6 +117,33 @@ const zh = {
   'toast.soundOn': '音乐已开启',
   'toast.soundOff': '已静音',
   'debug.on': '调试模式已开启',
+
+  'gesture.magic_circle': '画圈 · 装饰',
+  'gesture.fingers_crossed': '交叉手指',
+  'wish.activate': '交叉食指和中指来许个愿',
+  'wish.title': '许个新年愿望',
+  'wish.subtitle': '选一份属于你的新年礼物',
+  'wish.pick': '用手指悬停选择一份礼物',
+  'wish.pick.mouse': '点击选择一份礼物',
+  'wish.open': '拇指和食指捏合打开礼物',
+  'wish.open.mouse': '再次点击打开礼物',
+  'wish.back': '返回',
+  'wish.newYear': '2027 新年快乐',
+  'wish.yourGift': '你的新年小礼物',
+  'wish.save': '保存祝福卡片',
+  'wish.returnTree': '回到圣诞树',
+  'wish.another': '再抽一个',
+  'wish.share': '分享祝福',
+  'ornament.created': '装饰物已创建',
+  'circle.hint': '伸出食指画一个圆，为你的圣诞树创造装饰物',
+  'scene': '场景',
+  'scene.universe': '星空',
+  'scene.seoul': '首尔',
+  'scene.newyork': '纽约',
+  'scene.tokyo': '东京',
+  'scene.paris': '巴黎',
+  'scene.london': '伦敦',
+  'scene.christmas': '圣诞小镇',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -138,7 +165,7 @@ const en: Record<MsgKey, string> = {
   'theme.sakura': 'Sakura',
   'theme.gold': 'Gilded',
   'theme.ice': 'Ice',
-  'lang.switch': '中文',
+  'lang.switch': '한국어',
   'sound.on': 'Music: on',
   'sound.off': 'Music: off',
   'camera.on': 'Turn camera off',
@@ -238,21 +265,196 @@ const en: Record<MsgKey, string> = {
   'toast.soundOn': 'Music on',
   'toast.soundOff': 'Muted',
   'debug.on': 'Debug mode on',
+
+  'gesture.magic_circle': 'Circle · ornament',
+  'gesture.fingers_crossed': 'Fingers crossed',
+  'wish.activate': 'Cross your fingers to make a wish',
+  'wish.title': 'Make a New Year Wish',
+  'wish.subtitle': 'Choose a gift that speaks to you',
+  'wish.pick': 'Hover your finger over a gift to select',
+  'wish.pick.mouse': 'Click to select a gift',
+  'wish.open': 'Pinch thumb and index to open',
+  'wish.open.mouse': 'Click again to open',
+  'wish.back': 'Back',
+  'wish.newYear': 'Happy New Year 2027',
+  'wish.yourGift': 'A little New Year gift for you',
+  'wish.save': 'Save Blessing Card',
+  'wish.returnTree': 'Return to Tree',
+  'wish.another': 'Another Blessing',
+  'wish.share': 'Share Blessing',
+  'ornament.created': 'Ornament created',
+  'circle.hint': 'Draw a circle with your index finger to create an ornament for your tree',
+  'scene': 'Scene',
+  'scene.universe': 'Universe',
+  'scene.seoul': 'Seoul',
+  'scene.newyork': 'New York',
+  'scene.tokyo': 'Tokyo',
+  'scene.paris': 'Paris',
+  'scene.london': 'London',
+  'scene.christmas': 'Christmas Town',
 };
 
-const DICTS: Record<Lang, Record<MsgKey, string>> = { zh, en };
+const ko: Record<MsgKey, string> = {
+  'brand': '파티클 홀로그램 · 제스처 아트',
+  'eyebrow': '제스처 파티클 아트',
+  'greeting.default': '메리 크리스마스',
+  'from': '{name} 보냄',
+  'lede': '손을 들어 5만 개의 빛 입자를 지휘하세요: 손바닥을 펼쳐 별먼지로 폭발시키고, 주먹을 쥐어 크리스마스 트리로 모으고, 하트를 만들어 보세요.',
+  'cta.camera': '카메라 켜기 · 체험 시작',
+  'cta.touch': '카메라 없이 터치 / 마우스로 체험',
+  'privacy.short': '기기에서만 처리 · 녹화 없음 · 업로드 없음 · 로그인 불필요',
+  'privacy.more': '개인정보 보호',
+  'customize': '인사말을 만들어 친구에게 공유하세요',
+  'theme': '테마',
+  'theme.classic': '크리스마스',
+  'theme.aurora': '오로라',
+  'theme.sakura': '사쿠라',
+  'theme.gold': '금빛',
+  'theme.ice': '얼음',
+  'lang.switch': '中文',
+  'sound.on': '음악: 켜짐',
+  'sound.off': '음악: 꺼짐',
+  'camera.on': '카메라 끄기',
+  'camera.off': '카메라 켜기',
+  'fullscreen': '전체 화면',
+  'share': '공유',
+  'help': '제스처 안내',
+  'exit': '나가기',
+
+  'load.camera': '카메라 권한을 요청 중…',
+  'load.cameraHint': '브라우저 팝업에서 "허용"을 눌러주세요',
+  'load.model': '손 인식 모델을 불러오는 중',
+  'load.modelHint': '약 23MB, 한 번만 다운로드하면 브라우저에 캐시됩니다',
+  'load.ready': '준비 완료',
+  'load.retry': '다시 시도',
+  'load.touch': '터치 / 마우스로 전환',
+  'err.denied': '카메라 권한이 거부되었습니다. 주소 표시줄의 사이트 설정에서 다시 허용하거나 터치 / 마우스로 체험하세요.',
+  'err.not-found': '사용 가능한 카메라가 없습니다 — 터치 / 마우스 모드로 전환됩니다.',
+  'err.busy': '카메라가 다른 앱에서 사용 중이거나 연결이 끊겼습니다. 다른 앱을 닫고 다시 시도하세요.',
+  'err.insecure': '카메라는 보안 HTTPS 연결에서만 사용할 수 있습니다.',
+  'err.unsupported': '이 브라우저에서는 카메라에 접근할 수 없습니다 — 터치 / 마우스 모드로 전환됩니다.',
+  'err.unknown': '카메라를 열 수 없습니다 — 터치 / 마우스 모드로 전환됩니다.',
+  'err.model': '손 인식 모델 로딩에 실패했습니다 (네트워크 불안정 또는 오프라인).',
+  'err.webgl': '브라우저 또는 기기가 WebGL을 지원하지 않아 파티클 효과를 표시할 수 없습니다. 최신 Chrome, Safari 또는 Edge를 사용해주세요.',
+
+  'status.show': '카메라에 손을 보여주세요',
+  'status.hands': '손 {n}개 인식 중',
+  'status.pinch': '핀치 확대/축소 중',
+  'status.twohand': '양손 공간 제어',
+  'status.touch': '드래그로 회전 · 핀치로 확대 · 더블 탭으로 폭발',
+  'status.mouse': '드래그로 회전 · 스크롤로 확대 · 더블 클릭으로 폭발',
+  'status.paused': '카메라가 꺼져 있습니다',
+
+  'shape.tree': '크리스마스 트리',
+  'shape.star': '별',
+  'shape.heart': '하트',
+  'shape.galaxy': '나선 은하',
+  'shape.saturn': '토성',
+  'shape.exploded': '초신성',
+  'action.explode': '폭발',
+  'action.ascii': 'ASCII',
+
+  'gesture.open_palm': '손바닥 펴기',
+  'gesture.closed_fist': '주먹 쥐기',
+  'gesture.thumb_up': '엄지 세우기',
+  'gesture.finger_heart': '손가락 하트',
+  'gesture.victory': '브이 사인',
+  'gesture.pinch': '핀치 · 확대/축소',
+  'gesture.twohand': '양손 · 공간',
+  'gesture.swipe.right': '스와이프 →',
+  'gesture.swipe.left': '← 스와이프',
+
+  'tut.title': '제스처 튜토리얼',
+  'tut.step': '{i} / {n} 단계',
+  'tut.skip': '건너뛰기',
+  'tut.next': '다음',
+  'tut.done': '시작하기',
+  'tut.hand.t': '손을 들어주세요',
+  'tut.hand.d': '카메라에서 팔 하나 길이만큼 떨어져 손바닥이 화면을 향하게 하세요.',
+  'tut.palm.t': '손바닥 펴기 → 폭발',
+  'tut.palm.d': '다섯 손가락을 모두 펼치고 잠시 유지하면 파티클이 별먼지로 폭발합니다.',
+  'tut.fist.t': '주먹 쥐기 → 트리',
+  'tut.fist.d': '주먹을 꽉 쥐면 별먼지가 다시 크리스마스 트리로 모입니다.',
+  'tut.victory.t': '브이 → 은하',
+  'tut.victory.d': '검지와 중지를 펴면 나선 은하가 됩니다.',
+  'tut.pinch.t': '핀치 → 확대/축소',
+  'tut.pinch.d': '엄지와 검지를 벌렸다가 천천히 오므려 보세요. 모형이 커지거나 작아집니다.',
+  'tut.more.t': '더 많은 제스처',
+  'tut.more.d': '👍 별 · 🫰 하트 · 👋 빠르게 스와이프하면 모양 전환 · 🙌 양손을 벌려 공간 확장 · 손바닥을 천천히 움직여 회전.',
+  'tut.ok': '✓ 인식 성공',
+  'tut.touch.t': '터치 / 마우스 모드',
+  'tut.touch.d': '드래그로 회전 · 핀치 또는 스크롤로 확대 · 더블 탭으로 폭발 · 아래 버튼으로 모양 전환. 언제든 오른쪽 위 카메라 버튼으로 제스처를 사용할 수 있습니다.',
+
+  'privacy.title': '개인정보 보호',
+  'privacy.body': `<ul>
+<li><b>카메라 화면은 브라우저 안에서만 처리됩니다.</b> 기기 내 AI 모델(Google MediaPipe)이 21개의 손 랜드마크를 찾고, 그 좌표만 파티클을 움직입니다.</li>
+<li><b>녹화, 저장, 업로드하지 않습니다.</b> 이미지도 손 데이터도 없습니다. 백엔드, 계정, 쿠키, 광고, 분석 추적이 없습니다.</li>
+<li><b>마이크를 사용하지 않습니다.</b> 배경 음악은 브라우저가 실시간으로 합성합니다.</li>
+<li>시작 버튼을 누른 후에만 카메라를 요청하며, 카메라를 끄거나 나가거나 탭을 전환하면 즉시 해제됩니다.</li>
+<li>모델과 모든 리소스는 이 사이트에서 제공되며 타사 CDN에 의존하지 않습니다.</li>
+<li>브라우저는 로컬에 두 가지 설정만 저장합니다: 튜토리얼 완료 여부, 소리 켜짐/꺼짐.</li>
+<li>사이트는 Vercel에서 호스팅되며, 모든 호스팅 서비스처럼 IP와 접속 시간 같은 기본 접속 로그를 기록합니다.</li>
+</ul>`,
+  'close': '닫기',
+
+  'share.title': '나만의 인사말 만들기',
+  'share.msg': '인사말',
+  'share.msgPh': '메리 크리스마스',
+  'share.from': '보내는 사람 (선택)',
+  'share.fromPh': '이름',
+  'share.copy': '링크 복사',
+  'share.native': '공유…',
+  'share.copied': '링크가 복사되었습니다 — 친구에게 보내세요',
+  'share.copyFail': '복사에 실패했습니다 — 위 링크를 직접 복사해주세요',
+  'share.text': '손으로 5만 개의 빛 입자를 지휘하세요 ✨',
+  'toast.cameraOff': '카메라가 꺼지고 해제되었습니다',
+  'toast.soundOn': '음악 켜짐',
+  'toast.soundOff': '음소거',
+  'debug.on': '디버그 모드 켜짐',
+
+  'gesture.magic_circle': '원 그리기 · 장식',
+  'gesture.fingers_crossed': '행운의 손가락',
+  'wish.activate': '검지와 중지를 교차해 소원을 빌어보세요',
+  'wish.title': '새해 소원을 빌어보세요',
+  'wish.subtitle': '마음에 드는 선물을 골라보세요',
+  'wish.pick': '손가락으로 선물 위에 올려 선택하세요',
+  'wish.pick.mouse': '클릭하여 선물을 선택하세요',
+  'wish.open': '엄지와 검지를 모아 선물을 열어보세요',
+  'wish.open.mouse': '다시 클릭하여 선물을 열어보세요',
+  'wish.back': '돌아가기',
+  'wish.newYear': '2027년 새해 복 많이 받으세요',
+  'wish.yourGift': '당신을 위한 작은 새해 선물',
+  'wish.save': '축복 카드 저장',
+  'wish.returnTree': '트리로 돌아가기',
+  'wish.another': '다른 축복 받기',
+  'wish.share': '축복 공유',
+  'ornament.created': '장식이 만들어졌어요',
+  'circle.hint': '손가락으로 마법의 원을 그려 트리에 장식을 만들어 보세요',
+  'scene': '장면',
+  'scene.universe': '우주',
+  'scene.seoul': '서울',
+  'scene.newyork': '뉴욕',
+  'scene.tokyo': '도쿄',
+  'scene.paris': '파리',
+  'scene.london': '런던',
+  'scene.christmas': '크리스마스 마을',
+};
+
+const DICTS: Record<Lang, Record<MsgKey, string>> = { zh, en, ko };
 
 let current: Lang = 'en';
 
 export function detectLang(param: string | null): Lang {
-  if (param === 'zh' || param === 'en') return param;
+  if (param === 'zh' || param === 'en' || param === 'ko') return param;
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return langs.some((l) => /^zh\b/i.test(l ?? '')) ? 'zh' : 'en';
+  if (langs.some((l) => /^zh\b/i.test(l ?? ''))) return 'zh';
+  if (langs.some((l) => /^ko\b/i.test(l ?? ''))) return 'ko';
+  return 'en';
 }
 
 export function setLang(l: Lang) {
   current = l;
-  document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = l === 'zh' ? 'zh-CN' : l === 'ko' ? 'ko-KR' : 'en';
 }
 
 export function getLang(): Lang {

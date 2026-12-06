@@ -5,7 +5,9 @@ import { ICONS } from './icons';
 import { getLang, setLang, t, tMaybe, type Lang, type MsgKey } from './i18n';
 import { buildShareURL, cleanText, FROM_MAX, MSG_MAX, syncAddressBar, type ShareParams } from './params';
 import { getTheme, THEMES } from './themes';
+import { SCENE_PRESETS } from '../render/BackgroundScene';
 import { Tutorial } from './Tutorial';
+import { WishMode } from './WishMode';
 
 const LS = {
   tutorial: 'gpa.tutorial.v1',
@@ -32,6 +34,7 @@ export class Shell {
   readonly root: HTMLDivElement;
   readonly audio = new AmbientAudio();
   readonly tutorial: Tutorial;
+  readonly wishMode: WishMode;
   state: State = 'landing';
   params: ShareParams;
   private q = <T extends HTMLElement = HTMLElement>(sel: string) => this.root.querySelector<T>(sel)!;
@@ -53,10 +56,19 @@ export class Shell {
     host.appendChild(this.root);
     this.tutorial = new Tutorial(this.root.querySelector('.experience')!);
     this.tutorial.onFinish = () => store.set(LS.tutorial, '1');
+    this.wishMode = new WishMode(this.root.querySelector('.experience')!);
+    this.wishMode.setOnSave(() => this.audio.saveChime());
+    this.wishMode.setCanvasCapture(() => {
+      // Force a render so the canvas has current content, then return it
+      const r = this.app.renderer;
+      r.renderer.render(r.scene, r.camera);
+      return r.renderer.domElement;
+    });
 
     this.buildThemeDots(this.q('[data-themes]'));
     this.buildThemeDots(this.q('[data-share-themes]'));
     this.buildShapeBar();
+    this.buildSceneSelector();
     this.bind();
     this.renderTexts();
     this.applyTheme(params.theme, false);
@@ -108,6 +120,7 @@ export class Shell {
 
   exitExperience() {
     this.tutorial.finish();
+    this.wishMode.deactivate();
     this.hidePanel();
     this.app.releaseCamera();
     this.updateCameraButton();
@@ -266,6 +279,27 @@ export class Shell {
     }
     if (e.kind === 'gesture' && e.id) this.tutorial.notify(`gesture:${e.id}`);
     if (e.kind === 'mode' && e.id) this.tutorial.notify(`mode:${e.id}`);
+    if (e.kind === 'circle' && e.circle && e.circle.progress >= 1) {
+      this.audio.magicChime();
+    }
+    if (e.kind === 'wish') {
+      this.enterWishMode();
+    }
+    if (e.kind === 'wish_hover' && e.position) {
+      this.wishMode.hoverGift(e.position.x, e.position.y);
+    }
+    if (e.kind === 'wish_tap') {
+      this.wishMode.confirmSelection();
+    }
+  }
+
+  private enterWishMode() {
+    if (this.wishMode.isActive) return;
+    this.app.controller.wishModeActive = true;
+    this.wishMode.setSceneId(this.app.backgroundSceneId);
+    this.wishMode.activate(() => {
+      this.app.controller.wishModeActive = false;
+    });
   }
 
   // ── theme / greeting / language ──────────────────────────────────────
@@ -311,7 +345,17 @@ export class Shell {
   }
 
   private renderTexts() {
-    this.root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n as MsgKey)));
+    this.root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+      const text = t(el.dataset.i18n as MsgKey);
+      const emoji = el.querySelector('.chip-emoji');
+      if (emoji) {
+        const textNode = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.textContent = text;
+        else el.append(text);
+      } else {
+        el.textContent = text;
+      }
+    });
     this.root.querySelectorAll<HTMLElement>('[data-i18n-ph]').forEach((el) => ((el as HTMLInputElement).placeholder = t(el.dataset.i18nPh as MsgKey)));
     this.root.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((el) => {
       const s = t(el.dataset.i18nLabel as MsgKey);
@@ -326,16 +370,31 @@ export class Shell {
     this.q('[data-privacy-body]').innerHTML = t('privacy.body'); // static, trusted copy
     this.q('[data-theme-name]').textContent = t(`theme.${this.params.theme}` as MsgKey);
     this.q('[data-shape-name]').textContent = tMaybe(`shape.${this.shapeId}`, this.shapeId);
-    this.root.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => (b.textContent = tMaybe(`shape.${b.dataset.shape}`, b.dataset.shape!)));
+    this.root.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => {
+      const emoji = b.querySelector('.chip-emoji');
+      const text = tMaybe(`shape.${b.dataset.shape}`, b.dataset.shape!);
+      if (emoji) {
+        // preserve the emoji span, update text after it
+        const textNode = [...b.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.textContent = text;
+        else b.append(text);
+      } else {
+        b.textContent = text;
+      }
+    });
     this.renderGreeting();
     this.updateCameraButton();
     this.updateSoundButtons();
     this.updateFullscreenButton();
+    this.updateSceneSelector();
     this.tutorial.refresh();
+    this.wishMode.refresh();
   }
 
   private switchLang() {
-    const next: Lang = getLang() === 'zh' ? 'en' : 'zh';
+    const CYCLE: Lang[] = ['zh', 'en', 'ko'];
+    const idx = CYCLE.indexOf(getLang());
+    const next: Lang = CYCLE[(idx + 1) % CYCLE.length];
     setLang(next);
     const u = new URL(location.href);
     u.searchParams.set('lang', next);
@@ -347,12 +406,21 @@ export class Shell {
   // ── shapes ────────────────────────────────────────────────────────────
   private buildShapeBar() {
     const bar = this.q('[data-shapebar]');
+    const GESTURE_EMOJI: Record<string, string> = {
+      tree: '✊', star: '👍', heart: '🫰', galaxy: '✌️', saturn: '🤏',
+    };
     for (const s of this.app.shapes.list()) {
       const b = document.createElement('button');
       b.className = 'chip';
       b.dataset.shape = s.id;
       b.addEventListener('click', () => this.app.controller.setShape(s.id));
       bar.appendChild(b);
+      if (GESTURE_EMOJI[s.id]) {
+        const em = document.createElement('span');
+        em.className = 'chip-emoji';
+        em.textContent = GESTURE_EMOJI[s.id];
+        b.prepend(em);
+      }
     }
     this.q('[data-shape="tree"]').classList.add('on');
     const sep = document.createElement('span');
@@ -361,13 +429,62 @@ export class Shell {
     burst.className = 'chip';
     burst.dataset.act = 'explode';
     burst.dataset.i18n = 'action.explode';
+    burst.innerHTML = '<span class="chip-emoji">✋</span>';
     burst.addEventListener('click', () => this.app.controller.triggerGesture('open_palm'));
     const ascii = document.createElement('button');
     ascii.className = 'chip';
     ascii.dataset.act = 'ascii';
     ascii.dataset.i18n = 'action.ascii';
     ascii.addEventListener('click', () => this.toggleAscii());
-    bar.append(sep, burst, ascii);
+
+    const sep2 = document.createElement('span');
+    sep2.className = 'chip-sep';
+    const ornament = document.createElement('button');
+    ornament.className = 'chip';
+    ornament.dataset.act = 'ornament';
+    ornament.dataset.i18n = 'gesture.magic_circle';
+    ornament.innerHTML = '<span class="chip-emoji">⭕</span>';
+    ornament.addEventListener('click', () => this.app.createOrnamentAtRandom());
+    const wish = document.createElement('button');
+    wish.className = 'chip wish-chip';
+    wish.dataset.act = 'wish';
+    wish.dataset.i18n = 'wish.title';
+    wish.innerHTML = '<span class="chip-emoji">🤞</span>';
+    wish.addEventListener('click', () => this.enterWishMode());
+
+    bar.append(sep, burst, ascii, sep2, ornament, wish);
+  }
+
+  private buildSceneSelector() {
+    const container = this.q('[data-scene-selector]');
+    if (!container) return;
+    for (const scene of SCENE_PRESETS) {
+      const b = document.createElement('button');
+      b.className = 'scene-chip';
+      b.dataset.scene = scene.id;
+      b.addEventListener('click', () => this.setScene(scene.id));
+      container.appendChild(b);
+    }
+    this.updateSceneSelector();
+  }
+
+  private setScene(id: string) {
+    this.app.setBackgroundScene(id);
+    this.updateSceneSelector();
+    this.poke();
+  }
+
+  private updateSceneSelector() {
+    const current = this.app.backgroundSceneId;
+    this.root.querySelectorAll<HTMLElement>('[data-scene]').forEach((b) => {
+      const on = b.dataset.scene === current;
+      b.classList.toggle('on', on);
+      const label = tMaybe(`scene.${b.dataset.scene}`, b.dataset.scene!);
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(on));
+    });
+    const nameEl = this.q('[data-scene-name]');
+    if (nameEl) nameEl.textContent = tMaybe(`scene.${current}`, current);
   }
 
   private toggleAscii() {
@@ -541,8 +658,14 @@ export class Shell {
       }, sig));
 
     this.app.renderer.renderer.domElement.parentElement?.addEventListener('app:ascii', () => this.toggleAscii(), sig);
+    this.app.renderer.renderer.domElement.parentElement?.addEventListener('app:wish', () => this.enterWishMode(), sig);
     for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(type, this.poke, { ...sig, passive: true });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeModals(); }, sig);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (this.wishMode.isActive) this.wishMode.deactivate();
+        else this.closeModals();
+      }
+    }, sig);
     document.addEventListener('fullscreenchange', () => this.updateFullscreenButton(), sig);
     document.addEventListener('webkitfullscreenchange', () => this.updateFullscreenButton(), sig);
     window.addEventListener('resize', () => this.applyFocus(false), sig);
@@ -573,6 +696,7 @@ export class Shell {
     clearTimeout(this.idleTimer);
     this.unsub();
     this.tutorial.dispose();
+    this.wishMode.dispose();
     this.audio.dispose();
     this.root.remove();
   }
@@ -627,6 +751,11 @@ const TEMPLATE = /* html */ `
     <button class="icon-btn" data-act="share" data-i18n-label="share">${ICONS.share}</button>
     <button class="icon-btn" data-act="help" data-i18n-label="help">${ICONS.help}</button>
     <button class="icon-btn" data-act="exit" data-i18n-label="exit">${ICONS.close}</button>
+  </div>
+  <div class="scene-row">
+    <span class="scene-label" data-i18n="scene"></span>
+    <span class="scene-name" data-scene-name></span>
+    <div class="scene-selector" data-scene-selector></div>
   </div>
   <div class="shapebar" data-shapebar role="toolbar"></div>
   <div class="panel" data-panel role="status" aria-live="polite">

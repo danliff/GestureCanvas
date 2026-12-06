@@ -135,13 +135,32 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .exp-shape.flash { animation: shapeIn 0.9s var(--ease); }
 @keyframes shapeIn { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .exp-status { margin-top: 8px; font-size: 12px; letter-spacing: 0.04em; color: var(--ink-dim); min-height: 1em; }
-.exp-actions { position: absolute; top: calc(22px + var(--safe-t)); right: calc(24px + var(--safe-r)); display: flex; gap: 8px; transition: opacity 0.6s; }
+.exp-actions { position: absolute; top: calc(22px + var(--safe-t)); right: calc(24px + var(--safe-r)); display: flex; gap: 8px; transition: opacity 0.6s; z-index: 110; }
 .no-fullscreen [data-act='fullscreen'] { display: none; }
 .no-camera-support [data-act='camera'] { display: none; }
 .no-native-share [data-act='native-share'] { display: none; }
 
+/* scene selector */
+.scene-row {
+  position: absolute; left: 50%; bottom: calc(72px + var(--safe-b)); transform: translateX(-50%); z-index: 110;
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px;
+  background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  transition: opacity 0.6s;
+}
+.scene-label { font-size: 11px; color: var(--ink-dim); white-space: nowrap; letter-spacing: 0.06em; }
+.scene-name { display: none; }
+.scene-selector { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.scene-selector::-webkit-scrollbar { display: none; }
+.scene-chip {
+  flex: none; border: 0; background: none; cursor: pointer; color: var(--ink-dim);
+  padding: 5px 10px; border-radius: 999px; font-size: 11px; letter-spacing: 0.04em;
+  white-space: nowrap; transition: color 0.2s, background 0.2s;
+}
+.scene-chip:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.scene-chip.on { color: #1a1206; background: var(--accent); }
+
 .shapebar {
-  position: absolute; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translateX(-50%); z-index: 110;
   display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; max-width: calc(100vw - 24px);
   background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   overflow-x: auto; scrollbar-width: none; transition: opacity 0.6s;
@@ -154,10 +173,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .chip:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
 .chip.on { color: #1a1206; background: var(--accent); }
 .chip-sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.chip-emoji { margin-right: 4px; font-size: 14px; }
+.chip.wish-chip { border: 1px solid var(--ink-faint); }
 
-/* immersive: chrome fades out after a few idle seconds */
-.shell.idle .exp-actions, .shell.idle .shapebar { opacity: 0; }
-.shell.idle .exp-title { opacity: 0.35; }
+/* immersive: chrome stays visible at all times */
+.shell.idle .exp-title { opacity: 0.75; }
 #app.clean .shell, #app.clean .hud, #app.clean .preview { opacity: 0; }
 
 /* loading / error panel */
@@ -341,6 +361,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .exp-greeting { font-size: clamp(22px, 7vw, 30px); }
   .exp-actions { top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); gap: 6px; }
   .icon-btn { width: 40px; height: 40px; }
+  .scene-row { bottom: calc(58px + var(--safe-b)); left: 12px; right: 12px; transform: none; }
   .shapebar { bottom: calc(14px + var(--safe-b)); left: 12px; right: 12px; transform: none; max-width: none; }
   .preview { width: 120px; right: calc(12px + var(--safe-r)); top: calc(64px + var(--safe-t)); bottom: auto; border-radius: 12px; }
   .preview.portrait { width: 84px; }
@@ -371,4 +392,171 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ── Wish Mode overlay ───────────────────────────────────────────── */
+.wish-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(10,12,18,0.75) 0%, rgba(4,5,8,0.92) 100%);
+  opacity: 0; transition: opacity 0.6s var(--ease);
+  pointer-events: none; gap: 24px; padding: 20px;
+}
+.wish-overlay.show { opacity: 1; pointer-events: auto; }
+.wish-cursor {
+  position: fixed; pointer-events: none; z-index: 200;
+  transform: translate(-50%, -50%);
+  font-size: 32px; line-height: 1;
+  filter: drop-shadow(0 0 8px rgba(255,215,0,0.4));
+}
+.wish-cursor.dwell {
+  transform: translate(-50%, -50%) scale(1.3);
+  filter: drop-shadow(0 0 14px rgba(255,215,0,0.7));
+}
+.wish-header { text-align: center; }
+.wish-title {
+  font-family: var(--serif); font-size: clamp(22px, 4vw, 36px);
+  color: var(--accent); margin: 0 0 8px; font-weight: 400;
+}
+.wish-subtitle { color: var(--ink-dim); font-size: 14px; margin: 0; }
+
+.wish-gifts {
+  display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+  max-width: 600px;
+}
+
+.wish-gift {
+  width: 80px; height: 90px; background: none; border: none; cursor: pointer;
+  position: relative; transition: transform 0.5s var(--ease), opacity 0.5s var(--ease);
+  animation: giftAppear 0.6s var(--ease) backwards;
+  animation-delay: var(--delay, 0s);
+}
+.wish-gift:hover, .wish-gift.hover { transform: scale(1.12) translateY(-6px); }
+.wish-gift.selected { transform: scale(1.18) translateY(-10px); }
+.wish-gift.selected .gift-box { filter: brightness(1.3); }
+.wish-gift.faded { opacity: 0.15; pointer-events: none; transform: scale(0.85); }
+.wish-gift.opened { animation: giftOpen 1.2s var(--ease) forwards; }
+
+@keyframes giftAppear {
+  from { opacity: 0; transform: scale(0.5) translateY(20px); }
+}
+@keyframes giftOpen {
+  0% { transform: scale(1.18) translateY(-10px); }
+  30% { transform: scale(1.3) translateY(-30px); }
+  60% { transform: scale(1.1) translateY(-20px); }
+  100% { transform: scale(1) translateY(-15px); }
+}
+
+.gift-box { width: 100%; height: 100%; position: relative; }
+.gift-body {
+  position: absolute; bottom: 0; left: 10%; width: 80%; height: 60%;
+  background: var(--gift-color); border-radius: 4px 4px 6px 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+.gift-lid {
+  position: absolute; bottom: 55%; left: 5%; width: 90%; height: 18%;
+  background: var(--gift-color); border-radius: 4px 4px 2px 2px;
+  filter: brightness(1.2); transition: transform 0.5s var(--ease);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.wish-gift.opened .gift-lid { transform: translateY(-15px) rotate(-15deg); opacity: 0.7; }
+.gift-ribbon-h {
+  position: absolute; bottom: 0; left: 10%; width: 80%; height: 60%;
+  border-left: 3px solid var(--ribbon-color); border-right: 3px solid var(--ribbon-color);
+  box-sizing: border-box; pointer-events: none;
+  left: calc(10% + 35%); width: 10%;
+}
+.gift-ribbon-v {
+  position: absolute; bottom: 0; left: 10%; width: 80%; height: 60%;
+  border-top: 3px solid var(--ribbon-color); border-bottom: 3px solid var(--ribbon-color);
+  box-sizing: border-box; pointer-events: none;
+  bottom: calc(0% + 25%); height: 10%;
+}
+.gift-bow {
+  position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 12px; border-radius: 50%;
+  background: var(--ribbon-color); filter: brightness(1.2);
+}
+.gift-bow::before, .gift-bow::after {
+  content: ''; position: absolute; top: -3px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ribbon-color);
+}
+.gift-bow::before { left: -4px; }
+.gift-bow::after { right: -4px; }
+
+.wish-blessing {
+  text-align: center; opacity: 0; transition: opacity 0.8s var(--ease);
+  max-width: 480px;
+}
+.wish-blessing.show { opacity: 1; }
+
+/* ── Immersive Blessing Scene ── */
+.wish-overlay.blessing-mode {
+  background: transparent;
+}
+.blessing-scene {
+  position: fixed; inset: 0; max-width: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.blessing-scene .blessing-ascii {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; pointer-events: none;
+}
+.blessing-scene .blessing-atmos {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.blessing-content {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 20px; max-width: 560px; width: 100%;
+}
+.blessing-ornament {
+  font-size: 32px; color: var(--accent); margin-bottom: 8px;
+  text-shadow: 0 0 20px rgba(243,199,122,0.4);
+  animation: blessingFadeIn 1s 0.2s var(--ease) both;
+}
+.blessing-scene-title {
+  font-family: var(--serif); font-size: 15px; color: var(--accent);
+  letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 20px;
+  opacity: 0.85;
+  animation: blessingFadeIn 1s 0.3s var(--ease) both;
+}
+.blessing-glass {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 20px; padding: 36px 32px;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  width: 100%;
+  animation: blessingFadeIn 1s 0.4s var(--ease) both;
+}
+.blessing-text {
+  font-family: var(--serif); font-size: clamp(18px, 3.5vw, 26px);
+  line-height: 1.7; color: var(--ink); margin: 0;
+  font-style: italic; letter-spacing: 0.01em;
+  text-shadow: 0 0 30px rgba(255,246,232,0.1);
+}
+.blessing-label {
+  font-size: 12px; color: var(--ink-dim); margin: 20px 0 0;
+  letter-spacing: 0.08em; font-style: italic;
+  animation: blessingFadeIn 1s 0.5s var(--ease) both;
+}
+.blessing-actions {
+  display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+  margin-top: 28px;
+  animation: blessingFadeIn 1s 0.6s var(--ease) both;
+}
+@keyframes blessingFadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wish-footer { margin-top: 12px; }
+.wish-back { font-size: 13px; }
+
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
+  .blessing-glass { padding: 28px 20px; }
+  .blessing-actions { gap: 8px; }
+  .blessing-actions .btn { padding: 0 12px; font-size: 12px; }
 }

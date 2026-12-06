@@ -178,6 +178,41 @@ export class AmbientAudio {
     notes.forEach((n, i) => this.bell(n + 24, ctx.currentTime + i * 0.07, 0.09, (i - 1) * 0.5, this.sfxBus));
   }
 
+  /** delicate magical chime for ornament creation */
+  magicChime() {
+    const ctx = this.ctx;
+    if (!ctx || !this.enabled) return;
+    const t = ctx.currentTime;
+    // ascending sparkle arpeggio
+    const notes = [84, 88, 91, 96]; // high C major pentatonic
+    notes.forEach((n, i) => {
+      this.bell(n, t + i * 0.06, 0.06, (i - 1.5) * 0.4, this.sfxBus);
+    });
+  }
+
+  /** warm confirmation chime for saving blessing card */
+  saveChime() {
+    const ctx = this.ctx;
+    if (!ctx || !this.enabled) return;
+    const t = ctx.currentTime;
+    // descending warm chord: feels like "saved / done"
+    const notes = [79, 84, 88, 91, 96];
+    notes.forEach((n, i) => {
+      this.bell(n, t + i * 0.05, 0.07, (i - 2) * 0.3, this.sfxBus);
+    });
+    // soft low confirmation tone
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = midi(60);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    o.connect(g).connect(this.sfxBus);
+    o.start(t + 0.25);
+    o.stop(t + 1.3);
+  }
+
   /** filtered noise swoosh + low thump on explode */
   burst() {
     const ctx = this.ctx;

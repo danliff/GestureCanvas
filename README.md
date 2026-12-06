@@ -1,25 +1,41 @@
-# Particle Hologram · 手势粒子艺术
+# Particle Hologram · 手势控制的交互粒子艺术
 
-举起手，用手势指挥五万颗光粒子：张开手掌引爆星尘，握拳聚成圣诞树，比心化作一颗心。打开网址即可体验，不用安装、不用登录；摄像头画面只在你的浏览器里处理，不录制、不上传。
+在摄像头前用手势控制 20,000–50,000 个粒子：圣诞树、星星、爱心、螺旋星系、环形行星，以及爆炸、缩放、旋转和空间扩张。所有计算都在浏览器本地完成：没有后端，摄像头画面不离开本机，也不调用付费 API。
 
-**在线体验：** https://gesture-particle-art.vercel.app
+![tree](docs/tree.png)
 
-![landing](docs/landing.png)
-
-| 手机落地页 | 真实照片 → 比 V → 星系 | 定制祝福 / 分享 |
+| 真实照片 → Victory → 星系 | ASCII 渲染模式 | Open Palm → 超新星 |
 |---|---|---|
-| ![](docs/mobile.png) | ![](docs/camera-victory-galaxy.png) | ![](docs/share.png) |
+| ![](docs/camera-victory-galaxy.png) | ![](docs/ascii.png) | ![](docs/supernova.png) |
 
-## 功能
+## 启动
 
-- **落地页**：电影感的粒子圣诞树背景，"开启摄像头"和"触屏/鼠标体验"两个入口，隐私提示，中英文自动切换（`?lang=zh|en`）。
-- **沉浸式体验**：全屏按钮（iPhone 不支持网页全屏时自动隐藏）；4 秒无操作后控件淡出；摄像头开/关按钮；退出按钮。
-- **首次使用的动态教程**：动画骨骼手演示每个手势，**真实识别到手势后自动进入下一步**；也可以跳过。看过后不再自动弹出，随时可以点"?"重看。
-- **背景音乐**（默认关闭）：Web Audio 实时合成的环境音乐，切换形状时有铃声、爆炸时有音效。不使用任何音频文件，也不请求麦克风。
-- **无摄像头/拒绝授权时**：自动进入触屏/鼠标模式——拖动旋转、双指或滚轮缩放、双击引爆、底部按钮切换形状和 ASCII 模式。
-- **分享**：定制祝福语和署名 → 复制链接或调用系统分享（手机）。Open Graph / Twitter 卡片、1200×630 分享封面、favicon、PWA manifest。
-- **URL 参数**：`?msg=祝福语`（最多 40 字）、`?from=署名`、`?theme=classic|aurora|sakura|gold|ice`、`?lang=zh|en`。参数只会以纯文本显示，不会被当作 HTML 执行。
-- **隐藏的调试模式**：`?debug`、桌面按 `D`、手机连续点击标题 5 次。
+```bash
+npm install
+npm run dev          # http://127.0.0.1:5173  （predev 会自动准备 WASM 与模型）
+  Shortcuts
+  press r + enter to restart the server
+  press u + enter to show server url
+  press o + enter to open in browser
+  press c + enter to clear console
+  press q + enter to quit
+```
+
+- `npm run dev` 第一次启动时，`scripts/setup-assets.mjs` 会把 MediaPipe WASM 从 `node_modules` 复制到 `public/mediapipe/wasm`，并把 `gesture_recognizer.task` 下载到 `public/models/`（只下载一次）。之后完全离线运行。如果下载失败，运行时会回退到 Google 的官方模型 URL。
+- 生产构建：`npm run build && npm run preview`
+- 单元测试：`npm test`（Vitest，40 项）
+- 端到端测试：`npm run test:e2e`（Playwright + 本机 Chrome，62 项，约 2 分钟；加 `-- --headed` 可以看着它跑）
+
+### URL 参数
+
+| 参数 | 作用 |
+|---|---|
+| `?debug` | 启动时打开调试面板（也可以随时按 `D`） |
+| `?nocam` | 不请求摄像头，直接进入鼠标/按钮模式 |
+| `?particles=30000` | 粒子上限（5k–60k，默认 50k） |
+| `?tier=0..5` / `?adaptive=0` | 固定画质档位 / 关闭自适应 |
+| `?worker=0` | 强制在主线程推理（用于对比测试） |
+| `?swapHands=1` | 左右手标签反转（个别摄像头驱动需要） |
 
 ### 手势
 
@@ -28,47 +44,20 @@
 | ✋ Open Palm | 粒子从手掌位置向外爆炸（超新星） | 几何（五指伸展 + 拇指张开），MediaPipe canned 分类可加分 |
 | ✊ Closed Fist | 重新聚合为圣诞树（自下而上波浪成型），空间扩张复位 | 几何 + canned |
 | 👍 Thumb Up | 星星 | 几何（拇指伸展且朝上，其余四指在指根折叠）+ canned |
-| 🫰 Finger Heart | 爱心 | **自定义**：画面中拇指线段与食指线段交叉成 X（即使 MediaPipe 把被遮挡的手指估成伸直也成立），或指尖贴合且食指弯曲；其余三指收起。交叉的手势不会启动捏合 |
+| 🫰 Finger Heart | 爱心 | **自定义**：拇指尖交叉压在食指中节上、食指弯曲、其余三指收起 |
 | ✌️ Victory | 螺旋星系 | 几何（食指、中指伸展且分开）+ canned |
-| 🤏 Pinch | 连续缩放（拇指与食指张合，类似手机双指缩放） | **自定义**：中指、无名指、小指收起，拇指与食指形成卡尺；**必须从张开状态开始**，开始后可一直捏到贴合（从贴合开始的姿势是比心） |
+| 🤏 Pinch | 连续缩放（拇指与食指张合，类似手机双指缩放） | **自定义**：中指、无名指、小指收起，拇指与食指形成卡尺 |
 | 👋 Swipe ← / → | 切换上一个/下一个形状 | **自定义时序**：320ms 窗口内水平位移 > 0.2 屏宽、速度 > 1.1 屏宽/秒、斜率 < 0.6 |
 | 手移动 | 模型像地球仪一样随手的速度旋转（带惯性），手的高度控制俯仰 | 掌心速度 |
 | 🙌 双手距离 | 两只张开的手拉远 → 粒子空间扩张，靠近 → 收缩 | 双手掌心距离的相对比例 |
 | 任意手 | 局部力场：张开的手产生斥力，握拳或捏合产生引力，手的运动会带起"尾流" | 掌心位置和速度 |
 
+### 无摄像头时
 
-## 隐私与安全
-
-- 摄像头画面和手势识别**全部在浏览器本地完成**（MediaPipe WASM + 本地模型），只得到手部 21 个关键点坐标。没有后端、没有账号、没有 Cookie、没有统计/广告。
-- 只在点击"开启摄像头"后才请求摄像头，`audio: false`，从不请求麦克风。关闭摄像头、退出体验、切到后台、关闭页面时都会立即停止所有 track（指示灯熄灭）。
-- 模型、WASM 和所有静态资源都从本站同源加载，没有第三方 CDN。
-- **MediaPipe 遥测被拦截**：`@mediapipe/tasks-vision` 1.3.0 内置一个使用统计上报（每 60 秒及关闭时向 `odml.pa.googleapis.com` POST 任务类型、系统、延迟等统计，不含图像），且没有公开的关闭选项。本项目在检测器所在的上下文里拦截所有跨域请求（`src/tracking/networkGuard.ts`），本地直接返回空响应；站点 CSP 的 `connect-src 'self'` 是第二道防线。测试中两种推理后端都没有任何外发请求。
-- 安全头（`vercel.json`）：严格 CSP（不允许内联脚本，只允许 `wasm-unsafe-eval`）、`Permissions-Policy: camera=(self), microphone=()`、HSTS、`X-Content-Type-Options`、`Referrer-Policy`、`COOP`。`vite preview` 使用同一套头，本地就能发现 CSP 问题。
-- 客户端没有任何 API Key 或凭据。本地只存两个设置：是否看过教程、声音开关。
-
-## 本地开发
-
-```bash
-npm install
-npm run dev            # http://127.0.0.1:5173
-npm run build          # 生产构建 → dist/
-npm run preview        # http://127.0.0.1:4173 （带生产安全头）
-npm test               # 单元测试
-npm run test:e2e       # 构建 + 生产预览 + Playwright 端到端测试
-npm run make:social    # 重新生成分享封面和图标
-```
-
-需要 Node 20.19+。`predev` / `prebuild` 会运行 `scripts/setup-assets.mjs`：把 MediaPipe WASM 从 `node_modules` 复制到带版本号的 `public/mediapipe/<版本>/`（因此可以永久缓存），并校验仓库里模型文件 `public/models/gesture_recognizer.task` 的 SHA-256。
-
-开发用 URL 参数：`?nocam`（隐藏摄像头功能）、`?particles=30000`、`?tier=0..5`、`?adaptive=0`、`?worker=0`（主线程推理）、`?hz=20`（检测频率上限）、`?swapHands=1`、`?tutorial`（强制显示教程）。
-
-## 部署（GitHub + Vercel）
-
-- 仓库：https://github.com/danliff/GestureCanvas
-- 生产地址：https://gesture-particle-art.vercel.app
-- Vercel 读取 `vercel.json`：`npm ci` → `npm run build` → 发布 `dist/`，并配置安全头与缓存（`/assets/*`、`/mediapipe/<版本>/*` 为一年 immutable，模型 7 天 + SWR）。
-- 构建时 `VERCEL_PROJECT_PRODUCTION_URL` 会被写进 Open Graph 的绝对地址；绑定自定义域名后设置环境变量 `SITE_URL=https://你的域名` 并重新部署。
-- 推送到 `main` 分支自动部署生产环境，其他分支和 PR 生成预览地址。
+- 底部 dock：可直接切换形状、触发爆炸、切换 ASCII，或开启 **Sim hand**。
+- **Sim hand**：鼠标驱动一只合成的手，经过完整的识别 → 状态机 → 粒子链路。数字键 `0–6` 切换姿态：`1` 拳、`2` 竖拇指、`3` 比心、`4` V、`5` 张掌、`6` 捏合、`0` 放松。
+- 鼠标：拖拽旋转，滚轮缩放，悬停处产生斥力场。
+- 键盘：`1–5` 切换形状，`←/→` 循环，`E` 爆炸，`A` ASCII，`B` Bloom，`S` 模拟手，`D` 调试，`H` 隐藏 UI。
 
 ## 技术架构
 
@@ -111,13 +100,12 @@ Camera ──► HandTracker ──(ImageBitmap)──► detector.worker ──
 | ParticleEngine | `src/particles/ParticleEngine.ts` | 粒子物理 |
 | ShapeGenerator | `src/particles/ShapeGenerator.ts` | 形状注册表（树/星/心/星系/行星） |
 | ShaderRenderer | `src/render/ShaderRenderer.ts`, `shaders.ts` | GLSL、Bloom、ASCII、雪花、资源释放 |
-| DebugPanel | `src/ui/DebugPanel.ts` | FPS、物理耗时、检测频率/推理耗时、手势分数条、粒子数、画质档（默认隐藏） |
-| 产品层 | `src/product/Shell.ts`, `Tutorial.ts`, `AmbientAudio.ts`, `i18n.ts`, `params.ts`, `themes.ts` | 落地页、授权/加载流程、教程、分享、音乐、主题、中英文 |
+| DebugPanel | `src/ui/DebugPanel.ts` | FPS、物理耗时、检测频率/推理耗时、手势分数条、粒子数、画质档 |
 | 其他 | `src/core/AdaptiveQuality.ts`, `src/ui/*`, `src/sim/*` | 自适应画质、HUD/预览、合成手 |
 
 ### 扩展
 
-- **新增形状**：写一个 `ShapeDefinition`（`build(emit, count, rng)`），加入 `ShapeGenerator` 的默认列表，或调用 `shapes.register()`。挥手循环、底部形状按钮和数字键会自动包含它。
+- **新增形状**：写一个 `ShapeDefinition`（`build(emit, count, rng)`），加入 `ShapeGenerator` 的默认列表，或调用 `shapes.register()`。挥手循环、dock 按钮和数字键会自动包含它。
 - **新增手势**：写一个 `GestureDefinition`（`evaluate(features) → 0..1`），加进 `DEFAULT_GESTURES` 或调用 `recognizer.register()`；再用 `controller.bindings.set(id, action)` 绑定动作。状态机、调试面板和 HUD 进度环都不用改。
 
 ### 关键设计决策
@@ -132,31 +120,75 @@ Camera ──► HandTracker ──(ImageBitmap)──► detector.worker ──
   - 快速运动时姿态分数会打折。
   - 两只张开的手处于"即将进入双手模式"时，会压住单手 Open Palm。
 - **形变无跳变**：每个粒子的刚度按"交错延迟 + easeInOutCubic"渐升，形变中段叠加涡旋噪声，速度有上限。单元测试断言每帧最大位移 ≤ 0.41 单位。
-- **自适应画质**：基于 p75 帧时间降档（先降分辨率，再降粒子数）。升档要求帧率已达显示器上限且每帧 CPU 耗时 < 45%（60 Hz 屏幕上帧间隔永远 ≥ 16.7ms，只看帧间隔永远无法升档）；降过档的级别不会再次尝试，避免来回震荡。手机从 25k 粒子起步、平板 36k、桌面 50k。形状数据经过洗牌，任意前缀都是均匀采样，所以减少粒子只是缩短 drawRange。
-- **检测频率**：手机最多 24 Hz、平板 26 Hz、桌面 30 Hz；推理慢的设备会自动拉长检测间隔，给渲染留出时间。手机摄像头分辨率降到 480×360（模型内部只用 ~224px）。
+- **自适应画质**：基于 p75 帧时间。先降分辨率，再降粒子数（1.5 秒降档，持续 6 秒良好才升档）。形状数据经过洗牌，任意前缀都是均匀采样，所以减少粒子只是缩短 drawRange。
 
+## 测试结果（本机实测：MacBook Pro M1 Pro，Chrome，ANGLE Metal）
 
-## 测试
+### 单元测试 `npm test`：40 / 40 通过
 
-见 [docs/TESTING.md](docs/TESTING.md)：自动化测试的覆盖范围，以及每次发布后必须在真机上人工验证的清单。
+- **One Euro**：静态信号方差降到 20% 以下；1.5 单位/秒的斜坡跟随误差 < 0.06。
+- **识别器**：
+  - 6 种姿态分类正确。
+  - 2 种手尺寸 × 2 种倾斜 × 左右手组合下结果不变。
+  - 加 2% 抖动后，各手势正确率 ≥ 90%。
+  - 放松手、指向手不会触发任何手势。
+  - 捏合距离单调，并且全程不会被误判为比心。
+- **真实 MediaPipe 数据回归**（`tests/fixtures/real-hands.json`，取自 MediaPipe 官方样例照片）：
+  - victory → victory，thumbs_up → thumb_up。
+  - pointing、双手放松不触发。
+  - 分"纯几何"和"几何 + canned"两种情况各测一遍。
+- **状态机**：
+  - 按住时间不足不会触发；单帧误检不会触发；短暂掉分不会重复触发。
+  - 五个手势连续执行时，按顺序各触发一次。
+  - 捏合期间压制所有离散手势；双手模式优先于单手 Open Palm。
+  - 一次挥手只触发一次，而且不会串成姿态手势。
+  - 手丢失 200ms 时保持捏合，丢失 800ms 后干净释放。
+  - 含 8% 丢帧和噪声的 Open Palm 只触发一次。
+- **粒子**：
+  - 5 个形状数据有限且完整，树顶有金色星。
+  - 形变连续，每帧最大位移 ≤ 0.41，5 秒内收敛（平均误差 < 0.15）。
+  - 形变到一半时形状处于部分成型。
+  - 爆炸半径扩大 2 倍以上，之后能重新聚合成树。
+  - 斥力场有效；dt 尖峰下数值稳定。
+  - **50k 粒子物理在 Node 中约 6.8ms/帧，在浏览器中约 3.6ms/帧**。
 
-### 最近一次结果（2026-12-06）
+### 端到端测试 `npm run test:e2e`：62 / 62 通过
 
-| 测试 | 目标 | 结果 |
-|---|---|---|
-| `npm test`（单元） | 本机 | 45 / 45 通过（公开仓库里不含个人录制数据，其中 3 项会跳过） |
-| `npm run test:e2e` | 本地生产构建（`vite preview` + 生产安全头） | 118 / 118 通过 |
-| `npm run test:prod -- https://gesture-particle-art.vercel.app` | 线上生产环境 | 118 / 118 通过 |
+- **无摄像头**：
+  - 50,000 粒子稳定 60 FPS，dock 显示。
+  - 鼠标拖拽能旋转，滚轮能缩放。
+  - 4 个形状按钮各自完成形变，爆炸和 ASCII 正常。
+  - 无浏览器错误。
+- **模拟手经过完整链路**：
+  - 竖拇指→星，比心→心，V→星系，拳→树，张掌→爆炸，拳→树。
+  - 捏合缩放单调（1.0→2.6）；捏合闭合到底时不会误触发比心。
+  - 双手拉开后 spread 达到 2.6。
+  - 右挥手切到下一个形状（tree→star）；慢速移动会旋转模型。
+  - **35% 丢帧 + 强抖动时只触发一次**。
+  - 手消失 2 秒后场景保持不变，模式回到 idle。
+- **性能**：
+  - 固定最高档 50k 粒子：60 FPS，p75 16.7ms，物理 3.6ms。
+  - 开启摄像头和 Worker 推理后，50k 粒子渲染仍保持 **60 FPS**，检测约 20–24 Hz（GPU delegate）。
+- **真实 MediaPipe**（假摄像头播放 MediaPipe 官方样例照片）：
+  - 测试图案画面：0 只手，无误触发。
+  - victory 照片：1 只手，21 个关键点，→ **星系**。
+  - thumbs_up 照片：→ **星星**。
+  - 双手照片：检测到 2 只手，无误触发。
+  - pointing 照片：无误触发。
+  - 骨骼线与镜像视频对齐（见截图）。
+  - `dispose()` 后摄像头 track 为 `ended`，`srcObject` 被清空，WebGL canvas 被移除。
+  - 以上所有情况都没有浏览器错误。
+- **主线程回退**（`?worker=0`）：识别正确。由于推理阻塞主线程，渲染降到约 26 FPS，自适应画质自动把粒子数降到 36,000。这也说明了 Worker 架构的必要性。
+- **生产构建**（`vite build` + `vite preview`）：Worker 后端加载正常，victory 照片 → 星系，约 60 FPS，无错误。
 
-测试环境：MacBook Pro M1 Pro，Chrome（ANGLE Metal）+ Playwright WebKit。线上实测：模型与 WASM 同源 200 加载，Worker + GPU 推理，假摄像头 victory → 星系，渲染 60 FPS，无跨域请求、无 CSP 违规、无浏览器错误。
+截图和 `results.json` 输出在 `test-results/`。
 
-**尚未完成：** 真实摄像头和真实手机（iPhone Safari、Android Chrome、iPad）上的手势交互还没有人工验证。请按 [docs/TESTING.md](docs/TESTING.md) 第 2 节的清单测试。
+## 尚未解决 / 已知限制
 
-## 维护说明
-
-- **升级 MediaPipe**：`npm i @mediapipe/tasks-vision@latest` → `npm run build`（WASM 会复制到新的版本目录，旧目录自动删除）→ `npm run test:e2e`。新版本可能改变遥测行为，`networkGuard` 和 CSP 会继续拦截；e2e 的"无 CSP 违规 / 无跨域请求"检查会发现新的外发请求。
-- **更换模型**：替换 `public/models/gesture_recognizer.task`，同时更新 `scripts/setup-assets.mjs` 里的 SHA-256。
-- **新增形状 / 手势 / 主题**：见上文"扩展"；主题在 `src/product/themes.ts`，文案在 `src/product/i18n.ts`（中英文两份）。
-- **分享封面**：改了落地页样式后运行 `npm run make:social`。
-- **手势调参**：线上加 `?debug` 看实时置信度；调试模式下按 `R` 录制 3 秒关键点 JSON（只在本地下载，不上传），放进 `tests/fixtures/` 写回归测试。
-- **依赖安全**：定期 `npm audit` / `npm outdated`；运行时依赖只有 `three` 和 `@mediapipe/tasks-vision`。
+1. **没有用真人对着实体摄像头测试过。** 真实检测只用 MediaPipe 官方照片（通过 Chrome 假摄像头）验证过，覆盖 victory、thumbs up、双手和 pointing。Finger Heart、Pinch、Swipe、双手距离和旋转是用合成关键点走完整链路验证的。真人使用时，阈值可能需要微调；调试面板（`D`）会实时显示每个手势的置信度，方便调参。
+2. **Finger Heart 依赖被遮挡的关键点**（拇指压在食指上）。MediaPipe 对交叉手指的精度较低，离摄像头太远时可能识别不稳。
+3. **左右手标签**：代码遵循 MediaPipe 文档的说法（未镜像输入给出主体的真实左右手）。如果你的摄像头标签反了，用 `?swapHands=1`。所有手势本身都与左右手无关，标签只用于显示和身份匹配。
+4. Thumb Up 的"朝上"判断依赖画面方向，倒置的手不算。没有实现 Thumb Down。
+5. 粒子物理在 CPU 上运行（50k 约 3.6ms/帧）。如果要更多粒子，可以改成 GPGPU（ping-pong FBO）。
+6. **只在 macOS + Chrome（M1 Pro）上实测过。** 移动端、Safari 和 Firefox 未实测。Worker 内的 GPU 推理需要 OffscreenCanvas；不支持时会自动回退到主线程推理，此时帧率会下降，由自适应画质补偿。
+7. 捏合被定义为"卡尺"姿态（其余三指收起），不是 OK 手势。这是为了和 Open Palm 区分开，需要用户按这个姿势做。
