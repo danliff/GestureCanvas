@@ -2,11 +2,11 @@
 
 在摄像头前用手势控制 20,000–50,000 个粒子：圣诞树、星星、爱心、螺旋星系、环形行星，以及爆炸、缩放、旋转和空间扩张。所有计算都在浏览器本地完成：没有后端，摄像头画面不离开本机，也不调用付费 API。
 
-![tree](docs/tree.png)
+![landing](docs/landing.png)
 
-| 真实照片 → Victory → 星系 | ASCII 渲染模式 | Open Palm → 超新星 |
+| 手机落地页 | 真实照片 → 比 V → 星系 | 定制祝福 / 分享 |
 |---|---|---|
-| ![](docs/camera-victory-galaxy.png) | ![](docs/ascii.png) | ![](docs/supernova.png) |
+| ![](docs/mobile.png) | ![](docs/camera-victory-galaxy.png) | ![](docs/share.png) |
 
 ## 启动
 
